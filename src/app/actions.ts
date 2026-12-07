@@ -79,7 +79,42 @@ export async function signOut() {
     const supabase = await createClient();
     await supabase.auth.signOut();
   }
-  redirect("/login");
+  // ログアウトしても、読むことはできる
+  redirect("/");
+}
+
+// ---------------------------------------------------------------------------
+// プロフィール
+// ---------------------------------------------------------------------------
+
+const PROFILE_KEYS = ["custom_name", "show_avatar"];
+
+export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const stop = (error: string) => fail(error, formData, PROFILE_KEYS);
+  if (!isSupabaseConfigured) return stop(DEMO_ERROR);
+
+  const customName = text(formData, "custom_name");
+  if (Array.from(customName).length > 30) {
+    return stop("表示名は30文字以内で入力してください。");
+  }
+
+  const supabase = await createClient();
+  // 変えられるのは自分の行の、表示名とアイコンの設定だけ(データベース側で判定)。
+  // 画面に出す名前とアイコンは、この設定をもとにデータベース側で決まる。
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({
+      custom_name: customName || null,
+      show_avatar: formData.get("show_avatar") === "on",
+    })
+    .eq("id", user.id)
+    .select("id");
+  if (error || !data?.length) return stop(SAVE_ERROR);
+
+  // 名前とアイコンは、ヘッダーにも各ページのレビューにも出ている
+  revalidatePath("/", "layout");
+  return { doneAt: Date.now() };
 }
 
 // ---------------------------------------------------------------------------

@@ -7,11 +7,13 @@ import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
 /**
- * ログイン中のメンバーを返す。プロフィールの行があること = サーバーのメンバーと確認済み。
+ * ログイン中のメンバーを返す。ログインしていない人(ゲスト)は null。
+ * プロフィールの行があること = サーバーのメンバーと確認済み。
  * 同じリクエストの中では1回だけ問い合わせる。
  */
 export const getCurrentUser = cache(async (): Promise<Profile | null> => {
-  if (!isSupabaseConfigured) return DEMO_USER;
+  // デモ表示では、DEMO_GUEST=1 でゲストの見え方も確かめられる
+  if (!isSupabaseConfigured) return process.env.DEMO_GUEST === "1" ? null : DEMO_USER;
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -20,12 +22,13 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, display_name, avatar_url, is_admin")
+    .select("id, display_name, avatar_url, is_admin, custom_name, show_avatar")
     .eq("id", userId)
     .maybeSingle();
   return (profile as Profile | null) ?? null;
 });
 
+/** 投稿や設定など、メンバーだけができる処理の入口で使う。ゲストはログイン画面へ送る。 */
 export async function requireUser(): Promise<Profile> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
