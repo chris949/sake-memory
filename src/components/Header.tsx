@@ -6,7 +6,8 @@ import { MenuDetails } from "@/components/MenuDetails";
 import { Janome } from "@/components/Rating";
 import { getCurrentUser } from "@/lib/auth";
 
-async function UserMenu() {
+/** 右上の操作。ゲストにはログインだけを、メンバーには銘柄の登録と自分のメニューを出す。 */
+async function HeaderActions() {
   const user = await getCurrentUser();
   if (!user) {
     return (
@@ -16,31 +17,36 @@ async function UserMenu() {
     );
   }
   return (
-    <MenuDetails
-      summary={
-        <summary
-          aria-label={`${user.display_name} のメニュー`}
-          className="grid size-11 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden"
-        >
-          <Avatar name={user.display_name} url={user.avatar_url} size={36} />
-        </summary>
-      }
-    >
-      <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-md border border-line bg-surface p-1.5 shadow-lg">
-        <p className="truncate px-3 py-2 text-sm font-bold">{user.display_name}</p>
-        <Link
-          href="/profile"
-          className="flex min-h-11 w-full items-center rounded px-3 text-sm hover:bg-surface-2"
-        >
-          プロフィール
-        </Link>
-        <form action={signOut}>
-          <button className="flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-surface-2">
-            ログアウト
-          </button>
-        </form>
-      </div>
-    </MenuDetails>
+    <>
+      <Link href="/sakes/new" className="btn btn-primary px-3.5 sm:px-[1.1rem]">
+        銘柄を登録
+      </Link>
+      <MenuDetails
+        summary={
+          <summary
+            aria-label={`${user.display_name} のメニュー`}
+            className="grid size-11 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden"
+          >
+            <Avatar name={user.display_name} url={user.avatar_url} size={36} />
+          </summary>
+        }
+      >
+        <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-md border border-line bg-surface p-1.5 shadow-lg">
+          <p className="truncate px-3 py-2 text-sm font-bold">{user.display_name}</p>
+          <Link
+            href="/profile"
+            className="flex min-h-11 w-full items-center rounded px-3 text-sm hover:bg-surface-2"
+          >
+            プロフィール
+          </Link>
+          <form action={signOut}>
+            <button className="flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-surface-2">
+              ログアウト
+            </button>
+          </form>
+        </div>
+      </MenuDetails>
+    </>
   );
 }
 
@@ -60,11 +66,8 @@ export function Header() {
           <span className="whitespace-nowrap font-label text-lg sm:text-xl">Sake Memory</span>
         </Link>
         <div className="flex items-center gap-2">
-          <Link href="/sakes/new" className="btn btn-primary px-3.5 sm:px-[1.1rem]">
-            銘柄を登録
-          </Link>
           <Suspense fallback={<span className="skeleton block size-9 rounded-full" />}>
-            <UserMenu />
+            <HeaderActions />
           </Suspense>
         </div>
       </nav>

@@ -10,18 +10,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REVIEW_COLUMNS =
   "id, sake_id, user_id, rating, body, created_at, updated_at, author:profiles(id, display_name, avatar_url)";
 
-export type SakeListItem = Sake & { latestReview: Review | null };
+export type SakeListItem = Sake & {
+  latestReview: Review | null;
+  /** この銘柄に付いた感想の本文(新しい順)。キーワード検索に使う。 */
+  reviewTexts: string[];
+};
 
-/** 銘柄の一覧。最近レビューや登録があった順。ログインしていなくても読める。 */
+/** 銘柄の一覧。ログインしていなくても読める。検索・絞り込み・並び替えは lib/search で行う。 */
 export async function listSakes(): Promise<SakeListItem[]> {
   if (!isSupabaseConfigured) {
-    return DEMO_SAKES.map((sake) => ({
-      ...sake,
-      latestReview:
-        DEMO_REVIEWS.filter((r) => r.sake_id === sake.id).sort((a, b) =>
-          b.created_at.localeCompare(a.created_at),
-        )[0] ?? null,
-    }));
+    return DEMO_SAKES.map((sake) => {
+      const reviews = DEMO_REVIEWS.filter((r) => r.sake_id === sake.id).sort((a, b) =>
+        b.created_at.localeCompare(a.created_at),
+      );
+      return {
+        ...sake,
+        latestReview: reviews[0] ?? null,
+        reviewTexts: reviews.map((r) => r.body),
+      };
+    });
   }
 
   const supabase = await createClient();
@@ -35,21 +42,22 @@ export async function listSakes(): Promise<SakeListItem[]> {
       .from("reviews")
       .select(REVIEW_COLUMNS)
       .order("created_at", { ascending: false })
-      .limit(500),
+      .limit(2000),
   ]);
   if (sakes.error) throw new Error(sakes.error.message);
   if (reviews.error) throw new Error(reviews.error.message);
 
-  const latestBySake = new Map<string, Review>();
+  // 新しい順に届くので、銘柄ごとの先頭が最新のレビューになる
+  const reviewsBySake = new Map<string, Review[]>();
   for (const review of reviews.data as unknown as Review[]) {
-    if (!latestBySake.has(review.sake_id)) {
-      latestBySake.set(review.sake_id, review);
-    }
+    const list = reviewsBySake.get(review.sake_id);
+    if (list) list.push(review);
+    else reviewsBySake.set(review.sake_id, [review]);
   }
-  return (sakes.data as Sake[]).map((sake) => ({
-    ...sake,
-    latestReview: latestBySake.get(sake.id) ?? null,
-  }));
+  return (sakes.data as Sake[]).map((sake) => {
+    const list = reviewsBySake.get(sake.id) ?? [];
+    return { ...sake, latestReview: list[0] ?? null, reviewTexts: list.map((r) => r.body) };
+  });
 }
 
 /** 銘柄1件と、その購入リンク・レビュー。見つからなければ null。同じリクエスト内では1回だけ取得する。 */
