@@ -1,9 +1,19 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Rating } from "@/components/Rating";
 import { SakeImage } from "@/components/SakeImage";
+import { getCurrentUser } from "@/lib/auth";
 import { listSakes, type SakeListItem } from "@/lib/data";
+import {
+  SORTS,
+  filterAndSortSakes,
+  isFiltered,
+  listBreweries,
+  parseSakeQuery,
+  type SakeQuery,
+} from "@/lib/search";
 
 function SakeRow({ sake }: { sake: SakeListItem }) {
   const review = sake.latestReview;
@@ -54,29 +64,125 @@ function SakeRow({ sake }: { sake: SakeListItem }) {
   );
 }
 
-async function SakeList() {
-  const sakes = await listSakes();
+/** キーワード・蔵元・並び順。URLに条件が残るので、絞り込んだ一覧をそのまま共有できる。 */
+function SearchForm({
+  query,
+  breweries,
+}: {
+  query: SakeQuery;
+  breweries: { name: string; count: number }[];
+}) {
+  return (
+    <Form
+      // 条件が変わったら入力欄も作り直して、URLの内容にそろえる
+      key={JSON.stringify(query)}
+      action="/"
+      role="search"
+      aria-label="銘柄を探す"
+      className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-[1fr_15rem_13rem_auto] lg:items-end"
+    >
+      <div className="col-span-2 lg:col-span-1">
+        <label htmlFor="search-q" className="label">
+          キーワード
+        </label>
+        <input
+          id="search-q"
+          name="q"
+          type="search"
+          defaultValue={query.q}
+          maxLength={100}
+          placeholder="銘柄・蔵元・感想のことば"
+          className="field"
+        />
+      </div>
+      <div>
+        <label htmlFor="search-brewery" className="label">
+          蔵元
+        </label>
+        <select id="search-brewery" name="brewery" defaultValue={query.brewery} className="field">
+          <option value="">すべての蔵元</option>
+          {breweries.map((brewery) => (
+            <option key={brewery.name} value={brewery.name}>
+              {brewery.name}（{brewery.count}）
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="search-sort" className="label">
+          並び順
+        </label>
+        <select id="search-sort" name="sort" defaultValue={query.sort} className="field">
+          {Object.entries(SORTS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button type="submit" className="btn btn-ghost col-span-2 lg:col-span-1">
+        この条件で探す
+      </button>
+    </Form>
+  );
+}
 
-  if (sakes.length === 0) {
+async function SakeList({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const [all, user, params] = await Promise.all([listSakes(), getCurrentUser(), searchParams]);
+
+  if (all.length === 0) {
     return (
       <div className="mt-10 max-w-md">
-        <p className="font-label text-2xl">最初の一本を残しましょう</p>
-        <p className="mt-2 text-sm text-ink-soft">飲んだ日本酒を登録すると、ここに並びます。</p>
-        <Link href="/sakes/new" className="btn btn-primary mt-6">
-          銘柄を登録
-        </Link>
+        <p className="font-label text-2xl">
+          {user ? "最初の一本を残しましょう" : "まだ銘柄がありません"}
+        </p>
+        <p className="mt-2 text-sm text-ink-soft">
+          {user
+            ? "飲んだ日本酒を登録すると、ここに並びます。"
+            : "メンバーが日本酒を登録すると、ここに並びます。"}
+        </p>
+        {user && (
+          <Link href="/sakes/new" className="btn btn-primary mt-6">
+            銘柄を登録
+          </Link>
+        )}
       </div>
     );
   }
 
+  const query = parseSakeQuery(params);
+  const sakes = filterAndSortSakes(all, query);
+  const filtered = isFiltered(query);
+
   return (
     <>
-      <p className="text-sm text-ink-soft">{sakes.length}銘柄</p>
-      <ul className="mt-3 grid border-t border-line lg:grid-cols-2 lg:gap-x-14">
-        {sakes.map((sake) => (
-          <SakeRow key={sake.id} sake={sake} />
-        ))}
-      </ul>
+      <SearchForm query={query} breweries={listBreweries(all)} />
+
+      <p role="status" className="mt-6 flex flex-wrap items-center gap-x-4 text-sm text-ink-soft">
+        <span>
+          {sakes.length}銘柄{filtered && `（全${all.length}銘柄から絞り込み）`}
+        </span>
+        {filtered && (
+          <Link
+            href={query.sort === "review" ? "/" : `/?sort=${query.sort}`}
+            className="text-action"
+          >
+            絞り込みをやめる
+          </Link>
+        )}
+      </p>
+
+      {sakes.length > 0 ? (
+        <ul className="mt-3 grid border-t border-line lg:grid-cols-2 lg:gap-x-14">
+          {sakes.map((sake) => (
+            <SakeRow key={sake.id} sake={sake} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-6 border-t border-line pt-6">
+          条件に合う銘柄が見つかりませんでした。キーワードを短くするか、蔵元の指定を外してみてください。
+        </p>
+      )}
     </>
   );
 }
@@ -103,12 +209,12 @@ function SakeListSkeleton() {
   );
 }
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <>
       <h1 className="text-3xl sm:text-4xl">銘柄一覧</h1>
       <Suspense fallback={<SakeListSkeleton />}>
-        <SakeList />
+        <SakeList searchParams={searchParams} />
       </Suspense>
     </>
   );
