@@ -82,3 +82,4 @@ npm run check
 - `.github/workflows/auto-merge.yml`: リポジトリの持ち主が出したプルリクエストに自動マージを予約する(外部からのものは対象外)。
 - `main` のブランチ保護で CI の `check` を必須にしているため、通るまではマージされない。
 - データベースの変更(`supabase/migrations/`)は自動では適用されない。マージ後に Supabase の SQL Editor で実行する。
+- `.github/workflows/` の中を変えるプルリクエストだけは自動でマージされない(GitHub の制限)。CI が通ったら手でマージする。
