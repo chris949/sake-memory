@@ -5,7 +5,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 /**
  * Discordでの認証から戻ってきたときの処理。
- * 対象サーバーのメンバーと確認できた人だけプロフィールを作り、中に入れる。
+ * 対象サーバーのメンバーと確認できた人だけプロフィールを作り、投稿できるようにする。
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -39,8 +39,9 @@ export async function GET(request: NextRequest) {
     .upsert({
       id: data.session.user.id,
       discord_id: member.discordId,
-      display_name: member.displayName.slice(0, 100),
-      avatar_url: member.avatarUrl,
+      // 画面に出す名前とアイコンは、本人の設定とあわせてデータベース側で決まる
+      discord_name: member.displayName.slice(0, 100),
+      discord_avatar_url: member.avatarUrl,
       is_admin: isAdminDiscordId(member.discordId),
     });
   if (upsertError) {

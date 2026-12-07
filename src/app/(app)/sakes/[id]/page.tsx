@@ -9,7 +9,7 @@ import { Rating } from "@/components/Rating";
 import { ReviewCard } from "@/components/ReviewCard";
 import { ReviewForm } from "@/components/ReviewForm";
 import { SakeImage } from "@/components/SakeImage";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { getSakeDetail } from "@/lib/data";
 import { linkLabel } from "@/lib/format";
 import { parsePublicUrl } from "@/lib/ogp";
@@ -29,11 +29,13 @@ const UNSAVED: Record<string, string> = {
 
 async function SakeDetail({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const [user, detail] = await Promise.all([requireUser(), getSakeDetail(id)]);
+  const [user, detail] = await Promise.all([getCurrentUser(), getSakeDetail(id)]);
   if (!detail) notFound();
 
   const { sake, links, reviews } = detail;
-  const canManage = user.is_admin || sake.created_by === user.id;
+  // ログインしていない人(ゲスト)は読むだけ。投稿の入口はログイン画面へ案内する
+  const canManage = user !== null && (user.is_admin || sake.created_by === user.id);
+  const loginHref = `/login?next=${encodeURIComponent(`/sakes/${sake.id}#write`)}`;
 
   // 登録画面から「すでに登録済みの銘柄」へ移ってきたとき、貼ってあったURLを引き継ぐ
   const carriedUrl =
@@ -81,9 +83,15 @@ async function SakeDetail({ params, searchParams }: Props) {
               <span className="text-sm text-ink-soft">レビュー{sake.review_count}件</span>
             </p>
           )}
-          <a href="#write" className="btn btn-primary mt-2 self-start">
-            レビューを書く
-          </a>
+          {user ? (
+            <a href="#write" className="btn btn-primary mt-2 self-start">
+              レビューを書く
+            </a>
+          ) : (
+            <Link href={loginHref} className="btn btn-primary mt-2 self-start">
+              ログインしてレビューを書く
+            </Link>
+          )}
         </div>
       </header>
 
@@ -120,7 +128,7 @@ async function SakeDetail({ params, searchParams }: Props) {
                     </svg>
                     <span className="sr-only">（新しいタブで開きます）</span>
                   </a>
-                  {(user.is_admin || link.created_by === user.id) && (
+                  {user && (user.is_admin || link.created_by === user.id) && (
                     <form action={deleteLink}>
                       <input type="hidden" name="link_id" value={link.id} />
                       <input type="hidden" name="sake_id" value={sake.id} />
@@ -149,9 +157,11 @@ async function SakeDetail({ params, searchParams }: Props) {
           ) : (
             <p className="mt-2 text-sm text-ink-soft">購入リンクはまだありません。</p>
           )}
-          <div className="mt-1">
-            <AddLinkForm sakeId={sake.id} defaultUrl={carriedUrl} />
-          </div>
+          {user && (
+            <div className="mt-1">
+              <AddLinkForm sakeId={sake.id} defaultUrl={carriedUrl} />
+            </div>
+          )}
         </section>
 
         <div className="lg:col-start-1 lg:row-start-1">
@@ -166,13 +176,13 @@ async function SakeDetail({ params, searchParams }: Props) {
                   <ReviewCard
                     key={review.id}
                     review={review}
-                    canEdit={user.is_admin || review.user_id === user.id}
+                    canEdit={user !== null && (user.is_admin || review.user_id === user.id)}
                   />
                 ))}
               </ul>
             ) : (
               <p className="mt-2 text-sm text-ink-soft">
-                レビューはまだありません。最初の感想を書いてみませんか。
+                レビューはまだありません。{user && "最初の感想を書いてみませんか。"}
               </p>
             )}
           </section>
@@ -185,7 +195,18 @@ async function SakeDetail({ params, searchParams }: Props) {
             <h2 id="write-heading" className="mb-4 text-xl">
               レビューを書く
             </h2>
-            <ReviewForm sakeId={sake.id} />
+            {user ? (
+              <ReviewForm sakeId={sake.id} />
+            ) : (
+              <>
+                <p className="text-sm text-ink-soft">
+                  レビューを書けるのは、サーバーのメンバーです。Discordでログインすると投稿できます。
+                </p>
+                <Link href={loginHref} className="btn btn-primary mt-4">
+                  ログインしてレビューを書く
+                </Link>
+              </>
+            )}
           </section>
 
           {canManage && (

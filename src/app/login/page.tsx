@@ -31,7 +31,12 @@ async function LoginForm({ searchParams }: Pick<PageProps<"/login">, "searchPara
         <form action={signInWithDiscord} className="mt-8">
           <input type="hidden" name="next" value={destination} />
           <button className="btn btn-primary w-full">Discordでログイン</button>
-          <p className="hint mt-3">サーバーのメンバーだけが利用できます。</p>
+          <p className="hint mt-3">
+            投稿できるのはサーバーのメンバーだけです。読むだけなら、ログインは要りません。
+          </p>
+          <Link href="/" className="text-action mt-2 inline-flex">
+            ログインせずに見る
+          </Link>
         </form>
       ) : (
         <div className="mt-8">

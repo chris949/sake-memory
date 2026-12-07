@@ -8,7 +8,13 @@ import { getCurrentUser } from "@/lib/auth";
 
 async function UserMenu() {
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user) {
+    return (
+      <Link href="/login" className="btn btn-ghost px-3.5 sm:px-[1.1rem]">
+        ログイン
+      </Link>
+    );
+  }
   return (
     <MenuDetails
       summary={
@@ -22,6 +28,12 @@ async function UserMenu() {
     >
       <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-md border border-line bg-surface p-1.5 shadow-lg">
         <p className="truncate px-3 py-2 text-sm font-bold">{user.display_name}</p>
+        <Link
+          href="/profile"
+          className="flex min-h-11 w-full items-center rounded px-3 text-sm hover:bg-surface-2"
+        >
+          プロフィール
+        </Link>
         <form action={signOut}>
           <button className="flex min-h-11 w-full items-center rounded px-3 text-left text-sm hover:bg-surface-2">
             ログアウト

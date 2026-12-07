@@ -12,10 +12,8 @@ const REVIEW_COLUMNS =
 
 export type SakeListItem = Sake & { latestReview: Review | null };
 
-/** 銘柄の一覧。最近レビューや登録があった順。 */
+/** 銘柄の一覧。最近レビューや登録があった順。ログインしていなくても読める。 */
 export async function listSakes(): Promise<SakeListItem[]> {
-  await requireUser();
-
   if (!isSupabaseConfigured) {
     return DEMO_SAKES.map((sake) => ({
       ...sake,
@@ -56,8 +54,6 @@ export async function listSakes(): Promise<SakeListItem[]> {
 
 /** 銘柄1件と、その購入リンク・レビュー。見つからなければ null。同じリクエスト内では1回だけ取得する。 */
 export const getSakeDetail = cache(async (id: string): Promise<SakeDetail | null> => {
-  await requireUser();
-
   if (!isSupabaseConfigured) {
     const sake = DEMO_SAKES.find((s) => s.id === id);
     if (!sake) return null;

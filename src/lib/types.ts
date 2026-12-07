@@ -3,6 +3,10 @@ export type Profile = {
   display_name: string;
   avatar_url: string | null;
   is_admin: boolean;
+  /** 本人が決めた表示名。空ならDiscordでの名前を使う。 */
+  custom_name: string | null;
+  /** Discordのアイコンを表示するか。 */
+  show_avatar: boolean;
 };
 
 export type Author = Pick<Profile, "id" | "display_name" | "avatar_url">;

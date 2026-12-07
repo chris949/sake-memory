@@ -7,6 +7,8 @@ export const DEMO_USER: Profile = {
   display_name: "デモユーザー",
   avatar_url: null,
   is_admin: true,
+  custom_name: null,
+  show_avatar: true,
 };
 
 const authors = {
