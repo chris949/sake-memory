@@ -20,7 +20,7 @@ npm run dev
 ### 1. Supabase
 
 1. [Supabase](https://supabase.com/) でプロジェクトを作る。
-2. SQL Editor に `supabase/migrations/0001_init.sql` の中身を貼り付けて実行する。
+2. SQL Editor に `supabase/migrations/` の中のファイルを、番号順に1つずつ貼り付けて実行する。
 3. Project Settings > API Keys で、URL・Publishable key・Secret key を控える。
 
 ### 2. Discord
