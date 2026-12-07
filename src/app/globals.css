@@ -1,26 +1,229 @@
 @import "tailwindcss";
 
+/*
+ * 題材は「蛇の目のお猪口」。白磁の白と、底に描かれる呉須(ごす)の青で組む。
+ * 色はここで定義した名前(paper / ink / gosu など)だけを使う。
+ *   paper   白磁の地          surface  一段明るい面
+ *   ink     墨                ink-soft 補足の文字(地の上で 4.5:1 以上)
+ *   gosu    呉須の青。押せるものと評価に使う
+ *   alert   エラーと削除だけに使う赤
+ *   cup     まだ注がれていないお猪口の縁(面との差 3:1 以上)
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --paper: #f3f5f4;
+  --surface: #ffffff;
+  --surface-2: #e6eaea;
+  --ink: #14171c;
+  --ink-soft: #535a65;
+  --line: #d3d8d9;
+  --gosu: #1c3d9e;
+  --gosu-hover: #142d78;
+  --on-gosu: #ffffff;
+  --alert: #b3261e;
+  --cup: #868d98;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #0e1116;
+    --surface: #161a21;
+    --surface-2: #222831;
+    --ink: #e8eaee;
+    --ink-soft: #a4abb7;
+    --line: #2c323c;
+    --gosu: #a3b7ff;
+    --gosu-hover: #c0cdff;
+    --on-gosu: #0b1533;
+    --alert: #ff8a80;
+    --cup: #717987;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-gosu: var(--gosu);
+  --color-gosu-hover: var(--gosu-hover);
+  --color-on-gosu: var(--on-gosu);
+  --color-alert: var(--alert);
+  --color-cup: var(--cup);
+  --font-sans: var(--font-body), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  /* 酒瓶のラベルに使われる筆文字寄りの書体。銘柄名と見出しに使う */
+  --font-label: var(--font-fude), "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+    /* 上に固定したヘッダーの下に、フォーカスした要素が隠れないようにする */
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    /* 和文は欧文より行間を広く取る */
+    line-height: 1.8;
+    /* 行頭・行末の禁則を厳しめに。長いURLなどは途中で折る */
+    line-break: strict;
+    overflow-wrap: anywhere;
+    /* 和文と英数字のあいだに自動で少し間を入れる(対応ブラウザのみ) */
+    text-autospace: normal;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-label);
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0.04em;
+    /* 見出しは文節の切れ目で折り返す(対応ブラウザのみ) */
+    word-break: auto-phrase;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gosu);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0 1.1rem;
+    border-radius: 0.375rem;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .btn-primary {
+    background: var(--gosu);
+    color: var(--on-gosu);
+  }
+  .btn-primary:hover {
+    background: var(--gosu-hover);
+  }
+  .btn-ghost {
+    border: 1px solid var(--cup);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    border-color: var(--ink);
+  }
+
+  /* 文字だけの小さな操作(編集・削除など)。押せる範囲は44pxを確保する */
+  .text-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.6rem;
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.25em;
+  }
+  .text-action:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.875rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--cup);
+    border-radius: 0.375rem;
+    background: var(--surface);
+    color: var(--ink);
+    /* 16px未満だとiOSで入力時に画面が拡大される */
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .field::placeholder {
+    color: var(--ink-soft);
+    opacity: 0.75;
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--gosu);
+    outline-offset: 1px;
+    border-color: var(--gosu);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--alert);
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .hint {
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .error {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--alert);
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.3em;
+  }
+  .back-link:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .skeleton {
+    border-radius: 0.25rem;
+    background: var(--surface-2);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
