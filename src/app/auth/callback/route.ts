@@ -10,8 +10,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const fail = (reason: string) =>
-    NextResponse.redirect(`${origin}/login?error=${reason}`);
+  const fail = (reason: string) => NextResponse.redirect(`${origin}/login?error=${reason}`);
 
   if (!code) return fail("auth");
 

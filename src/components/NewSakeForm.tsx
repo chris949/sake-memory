@@ -61,9 +61,7 @@ export function NewSakeForm() {
   }, [state.errorAt]);
 
   // 重複候補へ移るとき、貼ってあるURLを持っていく(そちらの購入リンクに足せるように)
-  const carry = /^https?:\/\//.test(url.trim())
-    ? `?link=${encodeURIComponent(url.trim())}`
-    : "";
+  const carry = /^https?:\/\//.test(url.trim()) ? `?link=${encodeURIComponent(url.trim())}` : "";
 
   return (
     <form action={formAction} className="flex flex-col gap-10">
@@ -133,7 +131,8 @@ export function NewSakeForm() {
             <div className="rounded-md border border-gosu p-4">
               <p className="text-sm font-bold">すでに登録されていませんか？</p>
               <p className="hint">
-                似た名前の銘柄が{candidates.length}件あります。同じお酒なら、そちらにレビューを書くと感想がまとまります。
+                似た名前の銘柄が{candidates.length}
+                件あります。同じお酒なら、そちらにレビューを書くと感想がまとまります。
               </p>
               <ul className="mt-2 flex flex-col">
                 {candidates.map((sake) => (

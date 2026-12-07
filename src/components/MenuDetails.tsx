@@ -5,13 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 /**
  * <details> で作るメニュー。Escキー、外側のクリック、フォーカスが外へ出たときに閉じる。
  */
-export function MenuDetails({
-  summary,
-  children,
-}: {
-  summary: ReactNode;
-  children: ReactNode;
-}) {
+export function MenuDetails({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {

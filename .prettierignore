@@ -1,0 +1,6 @@
+.next
+node_modules
+package-lock.json
+next-env.d.ts
+# next dev が書き直すファイル
+AGENTS.md

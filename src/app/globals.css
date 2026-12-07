@@ -108,7 +108,9 @@
     font-size: 0.9375rem;
     line-height: 1.2;
     white-space: nowrap;
-    transition: background-color 0.15s, border-color 0.15s;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
   }
   .btn:disabled {
     opacity: 0.55;

@@ -24,9 +24,7 @@ type RawMember = {
  * ログインした人が対象サーバーのメンバーかをDiscordに問い合わせる。
  * メンバーでなければ null。Discord側の不調などで確認できなければ例外を投げる。
  */
-export async function fetchGuildMember(
-  providerToken: string,
-): Promise<GuildMember | null> {
+export async function fetchGuildMember(providerToken: string): Promise<GuildMember | null> {
   const guildId = process.env.DISCORD_GUILD_ID;
   if (!guildId) throw new Error("DISCORD_GUILD_ID が設定されていません");
 
@@ -74,13 +72,9 @@ export async function notifyDiscord(notice: Notice): Promise<void> {
   if (!webhookUrl) return;
 
   const { review } = notice;
-  const stars = review
-    ? "★".repeat(review.rating) + "☆".repeat(5 - review.rating)
-    : "";
+  const stars = review ? "★".repeat(review.rating) + "☆".repeat(5 - review.rating) : "";
   const excerpt =
-    review && review.body.length > 300
-      ? `${review.body.slice(0, 300)}…`
-      : review?.body;
+    review && review.body.length > 300 ? `${review.body.slice(0, 300)}…` : review?.body;
 
   try {
     await fetch(webhookUrl, {
@@ -101,13 +95,9 @@ export async function notifyDiscord(notice: Notice): Promise<void> {
               name: review
                 ? `${notice.authorName} さんのレビュー`
                 : `${notice.authorName} さんが銘柄を登録`,
-              ...(notice.authorAvatarUrl
-                ? { icon_url: notice.authorAvatarUrl }
-                : {}),
+              ...(notice.authorAvatarUrl ? { icon_url: notice.authorAvatarUrl } : {}),
             },
-            ...(notice.imageUrl
-              ? { thumbnail: { url: notice.imageUrl } }
-              : {}),
+            ...(notice.imageUrl ? { thumbnail: { url: notice.imageUrl } } : {}),
           },
         ],
       }),

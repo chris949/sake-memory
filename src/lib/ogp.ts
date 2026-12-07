@@ -90,10 +90,7 @@ export async function fetchLinkPreview(input: string): Promise<LinkPreview | nul
     if (!(res.headers.get("content-type") ?? "").includes("html")) return null;
 
     const buffer = new Uint8Array(await res.arrayBuffer());
-    const html = decodeHtml(
-      buffer.subarray(0, MAX_BYTES),
-      res.headers.get("content-type"),
-    );
+    const html = decodeHtml(buffer.subarray(0, MAX_BYTES), res.headers.get("content-type"));
 
     const rawTitle =
       metaContent(html, "og:title") ??

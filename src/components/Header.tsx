@@ -39,7 +39,11 @@ export function Header() {
         aria-label="メイン"
         className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6"
       >
-        <Link href="/" aria-label="Sake Memory 銘柄一覧" className="flex min-h-11 shrink-0 items-center gap-2 rounded">
+        <Link
+          href="/"
+          aria-label="Sake Memory 銘柄一覧"
+          className="flex min-h-11 shrink-0 items-center gap-2 rounded"
+        >
           <Janome size={30} />
           <span className="whitespace-nowrap font-label text-lg sm:text-xl">Sake Memory</span>
         </Link>

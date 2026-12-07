@@ -82,9 +82,7 @@ export function ReviewForm({
 
       <div className="flex items-center gap-2">
         <button type="submit" disabled={pending} className="btn btn-primary">
-          {review
-            ? pending ? "保存中…" : "変更を保存"
-            : pending ? "投稿中…" : "レビューを投稿"}
+          {review ? (pending ? "保存中…" : "変更を保存") : pending ? "投稿中…" : "レビューを投稿"}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel} className="btn btn-ghost">
