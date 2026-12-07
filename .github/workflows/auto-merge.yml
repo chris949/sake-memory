@@ -1,0 +1,26 @@
+name: Auto merge
+
+# リポジトリの持ち主が出したプルリクエストに「自動マージ」を予約する。
+# 実際にマージされるのは、main のブランチ保護で必須にした CI(check)が通ったあと。
+# 外部の人やフォークからのプルリクエストは対象にしない。
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: >-
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}

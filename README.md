@@ -54,3 +54,31 @@ npm run dev
 - **サーバーを抜けた人**: 次にログインし直すまでは使えてしまいます。すぐ止めたいときは、Supabase で `profiles` の該当行を削除してください。
 - **権限**: 編集・削除は投稿した本人と管理者だけです。判定はデータベース側で行います。
 - **通知**: 銘柄の登録時とレビューの投稿時に送ります。編集や削除では送りません。
+
+## 開発の進め方
+
+変更はブランチで作り、プルリクエストにします。CI が通ると自動で `main` にマージされ、Vercel が本番に反映します。
+
+```bash
+npm run check
+```
+
+プルリクエストを出す前に、手元で同じ検査(lint・型・ビルド)をまとめて実行できます。
+
+### 構成の決まりごと
+
+`app`(画面・Server Actions)→ `components`(部品)→ `lib`(データとロジック)の向きにだけ依存します。
+次の点は lint で確かめていて、破るとCIが失敗します(定義は `eslint.config.mjs`)。
+
+- `lib` は `app` や `components` を読み込まない。
+- データベースに触れるのは `lib` と `src/app/actions.ts` だけ。画面と部品は `lib/data` か Server Actions を通す。
+- Supabase のライブラリを直接使うのは `src/lib/supabase` と `src/proxy.ts` だけ。
+- 行レベルセキュリティを無視する `createAdminClient` は、ログイン処理(`src/app/auth`)専用。
+- 読み込みは `../` ではなく `@/…` で書く。
+
+### 自動マージのしくみ
+
+- `.github/workflows/ci.yml`: プルリクエストごとに lint・型の検査・ビルドを実行する。
+- `.github/workflows/auto-merge.yml`: リポジトリの持ち主が出したプルリクエストに自動マージを予約する(外部からのものは対象外)。
+- `main` のブランチ保護で CI の `check` を必須にしているため、通るまではマージされない。
+- データベースの変更(`supabase/migrations/`)は自動では適用されない。マージ後に Supabase の SQL Editor で実行する。
