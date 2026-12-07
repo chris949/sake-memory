@@ -37,15 +37,15 @@ npm run dev
 
 `.env.example` を `.env.local` にコピーして値を入れます。Vercel にも同じ値を登録します。
 
-| 名前 | 内容 |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase のプロジェクトURL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
-| `SUPABASE_SECRET_KEY` | Secret key(サーバー専用。公開しない) |
-| `DISCORD_GUILD_ID` | ログインを許可するサーバーのID |
-| `ADMIN_DISCORD_IDS` | 管理者のDiscordユーザーID(カンマ区切り) |
-| `DISCORD_WEBHOOK_URL` | 通知先の Webhook URL(空なら通知しない) |
-| `NEXT_PUBLIC_SITE_URL` | 通知に載せるリンクの基準URL |
+| 名前                                   | 内容                                    |
+| -------------------------------------- | --------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase のプロジェクトURL              |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key                         |
+| `SUPABASE_SECRET_KEY`                  | Secret key(サーバー専用。公開しない)    |
+| `DISCORD_GUILD_ID`                     | ログインを許可するサーバーのID          |
+| `ADMIN_DISCORD_IDS`                    | 管理者のDiscordユーザーID(カンマ区切り) |
+| `DISCORD_WEBHOOK_URL`                  | 通知先の Webhook URL(空なら通知しない)  |
+| `NEXT_PUBLIC_SITE_URL`                 | 通知に載せるリンクの基準URL             |
 
 ## しくみのメモ
 
@@ -63,7 +63,14 @@ npm run dev
 npm run check
 ```
 
-プルリクエストを出す前に、手元で同じ検査(lint・型・ビルド)をまとめて実行できます。
+プルリクエストを出す前に、手元で同じ検査(整形・lint・型・テスト・ビルド)をまとめて実行できます。
+
+| コマンド            | 内容                                         |
+| ------------------- | -------------------------------------------- |
+| `npm run format`    | Prettier でコードを整形する                  |
+| `npm test`          | テストを実行する(Vitest。`src/**/*.test.ts`) |
+| `npm run lint`      | 書き方と、下の「構成の決まりごと」を確かめる |
+| `npm run typecheck` | 型を検査する                                 |
 
 ### 構成の決まりごと
 
@@ -78,7 +85,7 @@ npm run check
 
 ### 自動マージのしくみ
 
-- `.github/workflows/ci.yml`: プルリクエストごとに lint・型の検査・ビルドを実行する。
+- `.github/workflows/ci.yml`: プルリクエストごとに整形の確認・lint・型の検査・テスト・ビルドを実行する。
 - `.github/workflows/auto-merge.yml`: リポジトリの持ち主が出したプルリクエストに自動マージを予約する(外部からのものは対象外)。
 - `main` のブランチ保護で CI の `check` を必須にしているため、通るまではマージされない。
 - データベースの変更(`supabase/migrations/`)は自動では適用されない。マージ後に Supabase の SQL Editor で実行する。

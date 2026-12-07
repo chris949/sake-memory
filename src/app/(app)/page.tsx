@@ -61,9 +61,7 @@ async function SakeList() {
     return (
       <div className="mt-10 max-w-md">
         <p className="font-label text-2xl">最初の一本を残しましょう</p>
-        <p className="mt-2 text-sm text-ink-soft">
-          飲んだ日本酒を登録すると、ここに並びます。
-        </p>
+        <p className="mt-2 text-sm text-ink-soft">飲んだ日本酒を登録すると、ここに並びます。</p>
         <Link href="/sakes/new" className="btn btn-primary mt-6">
           銘柄を登録
         </Link>

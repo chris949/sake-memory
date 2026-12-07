@@ -11,8 +11,7 @@ export const metadata: Metadata = { title: "ログイン" };
 const ERRORS: Record<string, string> = {
   not_member:
     "このDiscordアカウントは、対象のサーバーに参加していないためログインできません。参加しているアカウントでログインし直してください。",
-  discord:
-    "Discordでサーバーへの参加を確認できませんでした。時間をおいてもう一度お試しください。",
+  discord: "Discordでサーバーへの参加を確認できませんでした。時間をおいてもう一度お試しください。",
   auth: "ログインできませんでした。もう一度お試しください。",
 };
 

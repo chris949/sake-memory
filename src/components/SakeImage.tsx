@@ -30,7 +30,9 @@ export function SakeImage({
   }
 
   // 「月白 純米吟醸」なら「月白」だけをラベルにする
-  const label = Array.from(name.split(/[\s　]/)[0] || name).slice(0, 4).join("");
+  const label = Array.from(name.split(/[\s　]/)[0] || name)
+    .slice(0, 4)
+    .join("");
   return (
     <div
       aria-hidden

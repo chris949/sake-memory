@@ -41,14 +41,18 @@ async function SakeDetail({ params, searchParams }: Props) {
   // 銘柄は登録できたが、一緒に送ったレビューやリンクを保存できなかったとき
   const unsaved =
     typeof query.unsaved === "string"
-      ? query.unsaved.split(",").map((key) => UNSAVED[key]).filter(Boolean)
+      ? query.unsaved
+          .split(",")
+          .map((key) => UNSAVED[key])
+          .filter(Boolean)
       : [];
 
   return (
     <>
       {unsaved.length > 0 && (
         <p role="alert" className="error mb-6 rounded-md border border-alert px-4 py-3">
-          銘柄は登録しましたが、{unsaved.join("と")}を保存できませんでした。このページからもう一度追加してください。
+          銘柄は登録しましたが、{unsaved.join("と")}
+          を保存できませんでした。このページからもう一度追加してください。
         </p>
       )}
 
@@ -99,8 +103,19 @@ async function SakeDetail({ params, searchParams }: Props) {
                     rel="noopener noreferrer"
                     className="btn btn-ghost min-w-0 flex-1 justify-between"
                   >
-                    <span className="truncate leading-normal">{linkLabel(link.url, link.title)}</span>
-                    <svg viewBox="0 0 16 16" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <span className="truncate leading-normal">
+                      {linkLabel(link.url, link.title)}
+                    </span>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="size-4 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
                       <path d="M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5" />
                     </svg>
                     <span className="sr-only">（新しいタブで開きます）</span>
@@ -113,7 +128,15 @@ async function SakeDetail({ params, searchParams }: Props) {
                         message="この購入リンクを削除しますか？"
                         className="grid size-11 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-alert"
                       >
-                        <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                        <svg
+                          viewBox="0 0 16 16"
+                          className="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          aria-hidden
+                        >
                           <path d="M4 4l8 8M12 4l-8 8" />
                         </svg>
                         <span className="sr-only">{linkLabel(link.url, link.title)} を削除</span>

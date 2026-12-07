@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import prettier from "eslint-config-prettier/flat";
 
 /*
  * 構成の決まりごと(守られているかを lint で確かめる)
@@ -80,6 +81,9 @@ const eslintConfig = defineConfig([
 
   // proxy.ts: セッション更新のために Supabase を直接使う
   restrict(["src/proxy.ts"], [RELATIVE_PARENT, UPPER_LAYERS]),
+
+  // 整形は Prettier に任せる(整形とぶつかる lint の規則を切る)
+  prettier,
 
   // Override default ignores of eslint-config-next.
   globalIgnores([

@@ -69,25 +69,50 @@ export const DEMO_REVIEWS: Review[] = [
 ];
 
 const base = [
-  { id: "demo-1", name: "月白 純米吟醸", brewery: "月白酒造", prefecture: "新潟県", created_at: "2026-12-02T09:50:00Z" },
-  { id: "demo-2", name: "山霞 特別純米", brewery: "山霞醸造", prefecture: "長野県", created_at: "2026-12-04T11:00:00Z" },
-  { id: "demo-3", name: "朝凪 生酛純米 無濾過生原酒", brewery: "朝凪酒造店", prefecture: "広島県", created_at: "2026-11-28T13:30:00Z" },
-  { id: "demo-4", name: "雪灯り 純米大吟醸", brewery: "雪灯り酒造", prefecture: "秋田県", created_at: "2026-11-20T08:00:00Z" },
+  {
+    id: "demo-1",
+    name: "月白 純米吟醸",
+    brewery: "月白酒造",
+    prefecture: "新潟県",
+    created_at: "2026-12-02T09:50:00Z",
+  },
+  {
+    id: "demo-2",
+    name: "山霞 特別純米",
+    brewery: "山霞醸造",
+    prefecture: "長野県",
+    created_at: "2026-12-04T11:00:00Z",
+  },
+  {
+    id: "demo-3",
+    name: "朝凪 生酛純米 無濾過生原酒",
+    brewery: "朝凪酒造店",
+    prefecture: "広島県",
+    created_at: "2026-11-28T13:30:00Z",
+  },
+  {
+    id: "demo-4",
+    name: "雪灯り 純米大吟醸",
+    brewery: "雪灯り酒造",
+    prefecture: "秋田県",
+    created_at: "2026-11-20T08:00:00Z",
+  },
 ];
 
 export const DEMO_SAKES: Sake[] = base
   .map((sake) => {
     const reviews = DEMO_REVIEWS.filter((r) => r.sake_id === sake.id);
-    const latest = reviews.map((r) => r.created_at).sort().at(-1);
+    const latest = reviews
+      .map((r) => r.created_at)
+      .sort()
+      .at(-1);
     return {
       ...sake,
       image_url: null,
       created_by: DEMO_USER.id,
       review_count: reviews.length,
       avg_rating: reviews.length
-        ? Math.round(
-            (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10,
-          ) / 10
+        ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10
         : null,
       last_activity_at: latest && latest > sake.created_at ? latest : sake.created_at,
     };
@@ -95,7 +120,25 @@ export const DEMO_SAKES: Sake[] = base
   .sort((a, b) => b.last_activity_at.localeCompare(a.last_activity_at));
 
 export const DEMO_LINKS: PurchaseLink[] = [
-  { id: "l1", sake_id: "demo-1", url: "https://example.com/shop/geppaku", title: "酒屋のオンラインショップ", created_by: DEMO_USER.id },
-  { id: "l2", sake_id: "demo-1", url: "https://example.org/items/123", title: null, created_by: authors.b.id },
-  { id: "l3", sake_id: "demo-2", url: "https://example.com/shop/yamagasumi", title: "蔵元直送", created_by: authors.c.id },
+  {
+    id: "l1",
+    sake_id: "demo-1",
+    url: "https://example.com/shop/geppaku",
+    title: "酒屋のオンラインショップ",
+    created_by: DEMO_USER.id,
+  },
+  {
+    id: "l2",
+    sake_id: "demo-1",
+    url: "https://example.org/items/123",
+    title: null,
+    created_by: authors.b.id,
+  },
+  {
+    id: "l3",
+    sake_id: "demo-2",
+    url: "https://example.com/shop/yamagasumi",
+    title: "蔵元直送",
+    created_by: authors.c.id,
+  },
 ];

@@ -14,8 +14,7 @@ import { PREFECTURES } from "@/lib/prefectures";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
-const DEMO_ERROR =
-  "デモ表示中は保存できません。Supabaseを設定すると投稿できるようになります。";
+const DEMO_ERROR = "デモ表示中は保存できません。Supabaseを設定すると投稿できるようになります。";
 const SAVE_ERROR = "保存できませんでした。時間をおいてもう一度お試しください。";
 
 function text(formData: FormData, key: string): string {
@@ -102,10 +101,7 @@ export async function searchSakes(query: string): Promise<SakeCandidate[]> {
 
 const SAKE_KEYS = ["brewery", "prefecture", "body"];
 
-export async function createSake(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function createSake(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const stop = (error: string) => fail(error, formData, SAKE_KEYS);
   if (!isSupabaseConfigured) return stop(DEMO_ERROR);
@@ -132,14 +128,16 @@ export async function createSake(
     return stop("レビューを書くときは、評価も選んでください。");
   }
   if (hasReview && review.body === "") {
-    return stop("レビューを書くときは、感想も入力してください。評価だけを外すには、同じお猪口をもう一度押します。");
+    return stop(
+      "レビューを書くときは、感想も入力してください。評価だけを外すには、同じお猪口をもう一度押します。",
+    );
   }
   if (review.body.length > 2000) {
     return stop("感想は2000文字以内で入力してください。");
   }
 
   const supabase = await createClient();
-  const imageUrl = imageInput ? parsePublicUrl(imageInput)?.toString() ?? null : null;
+  const imageUrl = imageInput ? (parsePublicUrl(imageInput)?.toString() ?? null) : null;
   const { data: sake, error } = await supabase
     .from("sakes")
     .insert({
@@ -189,9 +187,7 @@ export async function createSake(
 
   revalidatePath("/");
   redirect(
-    failed.length > 0
-      ? `/sakes/${sake.id}?unsaved=${failed.join(",")}`
-      : `/sakes/${sake.id}`,
+    failed.length > 0 ? `/sakes/${sake.id}?unsaved=${failed.join(",")}` : `/sakes/${sake.id}`,
   );
 }
 
@@ -212,10 +208,7 @@ export async function deleteSake(formData: FormData) {
 
 const LINK_KEYS = ["url", "title"];
 
-export async function addLink(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function addLink(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const stop = (error: string) => fail(error, formData, LINK_KEYS);
   if (!isSupabaseConfigured) return stop(DEMO_ERROR);
@@ -257,10 +250,7 @@ export async function deleteLink(formData: FormData) {
 
 const REVIEW_KEYS = ["body"];
 
-export async function saveReview(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function saveReview(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const stop = (error: string) => fail(error, formData, REVIEW_KEYS);
   if (!isSupabaseConfigured) return stop(DEMO_ERROR);
@@ -289,9 +279,7 @@ export async function saveReview(
       .eq("id", sakeId)
       .maybeSingle();
     if (!sake) {
-      return stop(
-        "この銘柄は削除された可能性があります。銘柄一覧から選び直してください。",
-      );
+      return stop("この銘柄は削除された可能性があります。銘柄一覧から選び直してください。");
     }
 
     const { error } = await supabase

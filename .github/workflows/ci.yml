@@ -24,10 +24,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: 整形の確認
+        run: npm run format:check
       - name: Lint(書き方と構成の決まりごと)
         run: npm run lint
       - name: 型の検査
         run: npm run typecheck
+      - name: テスト
+        run: npm test
       # 環境変数なし(デモ表示)の状態でビルドできることを確かめる
       - name: ビルド
         run: npm run build
