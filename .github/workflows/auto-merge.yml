@@ -1,8 +1,13 @@
 name: Auto merge
 
-# リポジトリの持ち主が出したプルリクエストに「自動マージ」を予約する。
+# プルリクエストに「自動マージ」を予約する。
 # 実際にマージされるのは、main のブランチ保護で必須にした CI(check)が通ったあと。
-# 外部の人やフォークからのプルリクエストは対象にしない。
+# CI が失敗したものは、マージされずに残る。
+#
+#   持ち主のプルリクエスト      … 予約する
+#   Dependabot のプルリクエスト … 互換性を保つ更新(マイナー・パッチ)だけ予約する。
+#                                 メジャー更新と、0.x の版のマイナー更新は手で判断する
+#   それ以外(外部の人・フォーク)… 予約しない
 
 on:
   pull_request:
@@ -13,7 +18,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  enable:
+  owner:
     if: >-
       github.event.pull_request.user.login == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -21,6 +26,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+  dependabot:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+      - name: 互換性を保つ更新なら自動マージを予約する
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' &&
+          !startsWith(steps.meta.outputs.previous-version, '0.'))
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+      - name: 手で判断する更新には、その旨を書き残す
+        if: >-
+          !(steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' &&
+          !startsWith(steps.meta.outputs.previous-version, '0.')))
+        run: gh pr comment "$PR_URL" --body "互換性が壊れる可能性のある更新(メジャー更新、または 0.x の版の更新)のため、自動ではマージしません。変更点を確かめてから、手でマージしてください。"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}

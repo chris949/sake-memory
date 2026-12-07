@@ -42,3 +42,6 @@ next-env.d.ts
 
 # 設定例は共有する
 !.env.example
+
+# Discordからの取り込みに使った作業ファイル(共有しない)
+/import/

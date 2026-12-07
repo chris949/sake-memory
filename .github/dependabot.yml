@@ -1,0 +1,40 @@
+# ライブラリと GitHub Actions の更新を、Dependabot がプルリクエストで提案する。
+# CI が通れば自動でマージされるもの・手で判断するものの区別は
+# .github/workflows/auto-merge.yml にある。
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    # 公開された直後の版は取り込まない(乗っ取られた版がすぐ入るのを避ける)。
+    # 脆弱性の修正は、この待ち時間に関係なくすぐ提案される。
+    cooldown:
+      default-days: 7
+    groups:
+      # 互換性を保つ更新(マイナー・パッチ)は、週に1つのプルリクエストにまとめる。
+      # メジャー更新は、ライブラリごとに別のプルリクエストになる。
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns:
+          # 0.x の版は、マイナー更新でも互換性が壊れることがあるので個別に見る
+          - "@supabase/ssr"
+          - "server-only"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
