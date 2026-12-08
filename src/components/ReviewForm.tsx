@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useId, useRef } from "react";
 import { saveReview } from "@/app/actions";
 import { RatingInput } from "@/components/RatingInput";
+import { TasteInput } from "@/components/TasteInput";
+import { parseTaste } from "@/lib/taste";
 import type { ActionState, Review } from "@/lib/types";
 
 /** レビューの新規投稿と編集に使うフォーム。review を渡すと編集になる。 */
@@ -71,6 +73,17 @@ export function ReviewForm({
           aria-describedby={state.error ? errorId : undefined}
           placeholder="香り、味わい、合わせた料理など"
           className="field resize-y"
+        />
+      </div>
+
+      <div>
+        <p className="label" aria-hidden>
+          味わい <span className="font-normal text-ink-soft">任意</span>
+        </p>
+        {/* 投稿が成功したら印を外す */}
+        <TasteInput
+          key={state.doneAt ?? 0}
+          defaultValue={parseTaste(review?.taste_x, review?.taste_y)}
         />
       </div>
 

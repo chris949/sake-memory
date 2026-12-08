@@ -9,10 +9,12 @@ import { Rating } from "@/components/Rating";
 import { ReviewCard } from "@/components/ReviewCard";
 import { ReviewForm } from "@/components/ReviewForm";
 import { SakeImage } from "@/components/SakeImage";
+import { TasteChart } from "@/components/TasteChart";
 import { getCurrentUser } from "@/lib/auth";
 import { getSakeDetail } from "@/lib/data";
 import { linkLabel } from "@/lib/format";
 import { parsePublicUrl } from "@/lib/ogp";
+import { averageTaste, describeTaste, parseTaste } from "@/lib/taste";
 
 type Props = PageProps<"/sakes/[id]">;
 
@@ -35,6 +37,9 @@ async function SakeDetail({ params, searchParams }: Props) {
   const { sake, links, reviews } = detail;
   // ログインしていない人(ゲスト)は読むだけ。投稿の入口はログイン画面へ案内する
   const canManage = user !== null && (user.is_admin || sake.created_by === user.id);
+  // レビューで置かれた味わいの位置を集める(置いていないレビューは数えない)
+  const tastes = reviews.flatMap((review) => parseTaste(review.taste_x, review.taste_y) ?? []);
+  const tasteAverage = averageTaste(tastes);
   const loginHref = `/login?next=${encodeURIComponent(`/sakes/${sake.id}#write`)}`;
 
   // 登録画面から「すでに登録済みの銘柄」へ移ってきたとき、貼ってあったURLを引き継ぐ
@@ -103,7 +108,7 @@ async function SakeDetail({ params, searchParams }: Props) {
         </div>
       </header>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_19rem] lg:gap-14">
+      <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_19rem] lg:grid-rows-[auto_1fr] lg:gap-x-14">
         {/* スマホではレビューより先に見せる。広い画面では右の列 */}
         <section aria-labelledby="buy" className="lg:col-start-2 lg:row-start-1">
           <h2 id="buy" className="text-xl">
@@ -172,7 +177,21 @@ async function SakeDetail({ params, searchParams }: Props) {
           )}
         </section>
 
-        <div className="lg:col-start-1 lg:row-start-1">
+        {tasteAverage && (
+          <section aria-labelledby="taste" className="lg:col-start-2 lg:row-start-2">
+            <h2 id="taste" className="text-xl">
+              みんなの味わい
+              <span className="ml-3 font-sans text-sm text-ink-soft">{tastes.length}件</span>
+            </h2>
+            <p className="mt-2 text-sm">
+              平均は<span className="font-bold">「{describeTaste(tasteAverage)}」</span>
+              <span className="text-ink-soft">(二重丸が平均、薄い点が各レビュー)</span>
+            </p>
+            <TasteChart points={tastes} average={tasteAverage} className="mt-3 max-w-72" />
+          </section>
+        )}
+
+        <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <section aria-labelledby="reviews">
             <h2 id="reviews" className="text-xl">
               みんなのレビュー

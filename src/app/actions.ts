@@ -13,6 +13,7 @@ import { detectImage, IMAGE_BUCKET, MAX_IMAGE_BYTES } from "@/lib/images";
 import { fetchLinkPreview, parsePublicUrl, type LinkPreview } from "@/lib/ogp";
 import { PREFECTURES } from "@/lib/prefectures";
 import { lookupBrewery, type BreweryGuess } from "@/lib/sakenowa";
+import { parseTaste } from "@/lib/taste";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -36,9 +37,12 @@ function fail(error: string, formData: FormData, keys: string[]): ActionState {
 function parseReview(formData: FormData) {
   const rating = Number(text(formData, "rating"));
   const body = text(formData, "body");
+  // 味わいの位置は任意。置いていなければ(または値がおかしければ)空として扱う
+  const taste = parseTaste(text(formData, "taste_x"), text(formData, "taste_y"));
   return {
     rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,
     body,
+    taste: { taste_x: taste?.x ?? null, taste_y: taste?.y ?? null },
   };
 }
 
@@ -283,6 +287,7 @@ export async function createSake(_prev: ActionState, formData: FormData): Promis
       user_id: user.id,
       rating: review.rating,
       body: review.body,
+      ...review.taste,
     });
     if (reviewError) failed.push("review");
     else reviewSaved = true;
@@ -398,7 +403,7 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
 
   const sakeId = text(formData, "sake_id");
   const reviewId = text(formData, "review_id");
-  const { rating, body } = parseReview(formData);
+  const { rating, body, taste } = parseReview(formData);
   if (rating === null) return stop("評価を選んでください。");
   if (!body) return stop("感想を入力してください。");
   if (body.length > 2000) return stop("感想は2000文字以内で入力してください。");
@@ -409,7 +414,7 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
     // 直せるのは書いた本人か管理者だけ(データベース側で判定)
     const { data, error } = await supabase
       .from("reviews")
-      .update({ rating, body, updated_at: new Date().toISOString() })
+      .update({ rating, body, ...taste, updated_at: new Date().toISOString() })
       .eq("id", reviewId)
       .select("id");
     if (error || !data?.length) return stop(SAVE_ERROR);
@@ -425,7 +430,7 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
 
     const { error } = await supabase
       .from("reviews")
-      .insert({ sake_id: sakeId, user_id: user.id, rating, body });
+      .insert({ sake_id: sakeId, user_id: user.id, rating, body, ...taste });
     if (error) return stop(SAVE_ERROR);
 
     after(() =>
