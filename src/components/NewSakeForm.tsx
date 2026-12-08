@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { createSake, previewLink, searchSakes, suggestBrewery } from "@/app/actions";
 import { BreweryFields, type BrewerySource } from "@/components/BreweryFields";
+import { ImagePicker } from "@/components/ImagePicker";
 import { RatingInput } from "@/components/RatingInput";
 import { SakeImage } from "@/components/SakeImage";
 import type { SakeCandidate } from "@/lib/data";
@@ -19,6 +20,9 @@ export function NewSakeForm() {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [imageChoices, setImageChoices] = useState<string[]>([]);
+  // 画像を自分で選んだら(上げたら)、あとからページの画像で上書きしない
+  const imageByHand = useRef(false);
   const [linkTitle, setLinkTitle] = useState("");
   const [status, setStatus] = useState<PreviewStatus>("idle");
   const [loadingPreview, startPreview] = useTransition();
@@ -78,7 +82,8 @@ export function NewSakeForm() {
         return;
       }
       setStatus("found");
-      setImageUrl(preview.imageUrl ?? "");
+      setImageChoices(preview.images);
+      if (!imageByHand.current) setImageUrl(preview.imageUrl ?? "");
       setLinkTitle(preview.siteName ?? "");
       // 手で入れた名前は上書きしない
       setName((current) => current || preview.title || "");
@@ -129,12 +134,11 @@ export function NewSakeForm() {
             {loadingPreview
               ? "情報を読み込んでいます…"
               : status === "found"
-                ? "ページから名前と画像を取り込みました。名前は短く直せます。"
+                ? "ページから名前と画像を取り込みました。名前は短く直せます。画像は下で選び直せます。"
                 : status === "none"
                   ? "ページの情報を取得できませんでした。銘柄名を入力してください。"
                   : "貼り付けると、銘柄名と画像、分かれば蔵元を自動で取り込みます。"}
           </p>
-          <input type="hidden" name="image_url" value={imageUrl} />
           <input type="hidden" name="link_title" value={linkTitle} />
         </div>
 
@@ -193,6 +197,15 @@ export function NewSakeForm() {
             </div>
           )}
         </div>
+
+        <ImagePicker
+          value={imageUrl}
+          candidates={imageChoices}
+          onChange={(value) => {
+            imageByHand.current = true;
+            setImageUrl(value);
+          }}
+        />
 
         <BreweryFields
           brewery={brewery}

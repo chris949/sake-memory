@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { extractBrewery, fetchLinkPreview, parsePublicUrl } from "@/lib/ogp";
+import { extractBrewery, extractImages, fetchLinkPreview, parsePublicUrl } from "@/lib/ogp";
 
 function htmlResponse(
   body: string | Uint8Array<ArrayBuffer>,
@@ -56,6 +56,7 @@ describe("fetchLinkPreview", () => {
       title: "月白 純米吟醸 & 720ml",
       // 相対パスの画像は、ページのURLをもとに完全なURLにする
       imageUrl: "https://shop.example.com/images/tsukishiro.jpg",
+      images: ["https://shop.example.com/images/tsukishiro.jpg"],
       siteName: "さけのみせ",
       brewery: null,
       prefecture: null,
@@ -68,6 +69,7 @@ describe("fetchLinkPreview", () => {
     expect(await fetchLinkPreview("https://shop.example.com/")).toEqual({
       title: "風の森 秋津穂",
       imageUrl: null,
+      images: [],
       siteName: null,
       brewery: null,
       prefecture: null,
@@ -139,5 +141,53 @@ describe("extractBrewery", () => {
   it("紹介文やメニューの中の「蔵元」は使わない", () => {
     const html = `<p>【蔵元紹介】宮泉銘醸 福島県会津若松市</p><a href="/c">蔵元で選ぶ</a><dl><dt>蔵元からのコメント</dt><dd>おすすめです</dd></dl>`;
     expect(extractBrewery(html)).toEqual({ brewery: null, prefecture: null });
+  });
+});
+
+describe("extractImages", () => {
+  const BASE = "https://shop.example.com/items/1";
+
+  it("共有用の画像、商品の構造化データ、ページ内の画像の順に集める", () => {
+    const html = `
+      <meta property="og:image" content="/share.jpg">
+      <script type="application/ld+json">{"@type":"Product","image":["https://cdn.example.com/bottle.jpg",{"url":"/box.jpg"}]}</script>
+      <img src="/photos/label.jpg" width="600" height="800">`;
+    expect(extractImages(html, BASE)).toEqual([
+      "https://shop.example.com/share.jpg",
+      "https://cdn.example.com/bottle.jpg",
+      "https://shop.example.com/box.jpg",
+      "https://shop.example.com/photos/label.jpg",
+    ]);
+  });
+
+  it("ロゴやバナー、小さい画像、SVG は候補にしない", () => {
+    const html = `
+      <img src="/img/logo.png"><img src="/bnr/sale.jpg"><img src="/a.svg">
+      <img src="/thumb.jpg" width="80" height="80"><img src="data:image/png;base64,AAAA">
+      <img src="/photos/bottle.jpg">`;
+    expect(extractImages(html, BASE)).toEqual(["https://shop.example.com/photos/bottle.jpg"]);
+  });
+
+  it("店が共有用に指定した画像は、名前がロゴでも外さない", () => {
+    const html = `<meta property="og:image" content="/logo.png">`;
+    expect(extractImages(html, BASE)).toEqual(["https://shop.example.com/logo.png"]);
+  });
+
+  it("あとから読み込む画像(data-src)を読み、大きさ違いの同じ画像は1枚にまとめる", () => {
+    const html = `
+      <img src="/loading.gif" data-src="//cdn.example.com/p.jpg?width=600">
+      <img src="//cdn.example.com/p.jpg?width=1200">`;
+    expect(extractImages(html, BASE)).toEqual(["https://cdn.example.com/p.jpg?width=600"]);
+  });
+
+  it("http の画像は https にし、http(s) 以外は外す", () => {
+    const html = `<meta property="og:image" content="http://img.example.com/a.jpg"><img src="javascript:alert(1)">`;
+    expect(extractImages(html, BASE)).toEqual(["https://img.example.com/a.jpg"]);
+  });
+
+  it("壊れた構造化データがあっても止まらず、8枚までにする", () => {
+    const imgs = Array.from({ length: 12 }, (_, i) => `<img src="/photos/${i}.jpg">`).join("");
+    const html = `<script type="application/ld+json">{oops</script>${imgs}`;
+    expect(extractImages(html, BASE)).toHaveLength(8);
   });
 });
