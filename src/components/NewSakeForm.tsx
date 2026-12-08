@@ -7,6 +7,7 @@ import { BreweryFields, type BrewerySource } from "@/components/BreweryFields";
 import { ImagePicker } from "@/components/ImagePicker";
 import { RatingInput } from "@/components/RatingInput";
 import { SakeImage } from "@/components/SakeImage";
+import { TasteInput } from "@/components/TasteInput";
 import type { SakeCandidate } from "@/lib/data";
 import type { ActionState } from "@/lib/types";
 
@@ -236,6 +237,12 @@ export function NewSakeForm() {
             評価
           </p>
           <RatingInput />
+        </div>
+        <div>
+          <p className="label" aria-hidden>
+            味わい
+          </p>
+          <TasteInput />
         </div>
         <div>
           <label htmlFor="body" className="label">

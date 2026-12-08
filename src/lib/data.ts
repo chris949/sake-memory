@@ -8,7 +8,7 @@ import type { PurchaseLink, Review, Sake, SakeDetail } from "@/lib/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REVIEW_COLUMNS =
-  "id, sake_id, user_id, rating, body, created_at, updated_at, author:profiles(id, display_name, avatar_url)";
+  "id, sake_id, user_id, rating, body, taste_x, taste_y, created_at, updated_at, author:profiles(id, display_name, avatar_url)";
 
 export type SakeListItem = Sake & {
   latestReview: Review | null;
