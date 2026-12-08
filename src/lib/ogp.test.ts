@@ -8,8 +8,12 @@ function htmlResponse(
   return new Response(body, { headers: { "content-type": contentType } });
 }
 
-function stubFetch(response: Response | Error) {
-  const fetchMock = vi.fn(async () => {
+function stubFetch(response: Response | Error, robotsTxt?: string) {
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    // ページの前に robots.txt を確かめに行く。指定がなければ「置いていない」ことにする
+    if (String(input).endsWith("/robots.txt")) {
+      return new Response(robotsTxt ?? "", { status: robotsTxt === undefined ? 404 : 200 });
+    }
     if (response instanceof Error) throw response;
     return response;
   });
@@ -144,50 +148,64 @@ describe("extractBrewery", () => {
   });
 });
 
+describe("fetchLinkPreview と robots.txt", () => {
+  const page = () => htmlResponse("<title>月白</title>");
+
+  it("読み取りを断っているページは読みに行かない", async () => {
+    const fetchMock = stubFetch(page(), "User-agent: *\nDisallow: /items/");
+    expect(await fetchLinkPreview("https://shop.example.com/items/1")).toBeNull();
+    // robots.txt を確かめただけで、ページそのものは取りに行っていない
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("断られていないページは読む", async () => {
+    stubFetch(page(), "User-agent: *\nDisallow: /cart");
+    expect((await fetchLinkPreview("https://shop.example.com/items/1"))?.title).toBe("月白");
+  });
+});
+
 describe("extractImages", () => {
   const BASE = "https://shop.example.com/items/1";
 
-  it("共有用の画像、商品の構造化データ、ページ内の画像の順に集める", () => {
+  it("共有用の画像、商品の構造化データの順に集める", () => {
     const html = `
       <meta property="og:image" content="/share.jpg">
-      <script type="application/ld+json">{"@type":"Product","image":["https://cdn.example.com/bottle.jpg",{"url":"/box.jpg"}]}</script>
-      <img src="/photos/label.jpg" width="600" height="800">`;
+      <meta name="twitter:image" content="/card.jpg">
+      <script type="application/ld+json">{"@type":"Product","image":["https://cdn.example.com/bottle.jpg",{"url":"/box.jpg"}]}</script>`;
     expect(extractImages(html, BASE)).toEqual([
       "https://shop.example.com/share.jpg",
+      "https://shop.example.com/card.jpg",
       "https://cdn.example.com/bottle.jpg",
       "https://shop.example.com/box.jpg",
-      "https://shop.example.com/photos/label.jpg",
     ]);
   });
 
-  it("ロゴやバナー、小さい画像、SVG は候補にしない", () => {
-    const html = `
-      <img src="/img/logo.png"><img src="/bnr/sale.jpg"><img src="/a.svg">
-      <img src="/thumb.jpg" width="80" height="80"><img src="data:image/png;base64,AAAA">
-      <img src="/photos/bottle.jpg">`;
-    expect(extractImages(html, BASE)).toEqual(["https://shop.example.com/photos/bottle.jpg"]);
+  it("ページの中に置いてあるだけの画像は拾わない", () => {
+    const html = `<img src="/photos/bottle.jpg" width="600"><img data-src="/photos/label.jpg">`;
+    expect(extractImages(html, BASE)).toEqual([]);
   });
 
-  it("店が共有用に指定した画像は、名前がロゴでも外さない", () => {
-    const html = `<meta property="og:image" content="/logo.png">`;
-    expect(extractImages(html, BASE)).toEqual(["https://shop.example.com/logo.png"]);
+  it("商品(Product)以外の構造化データの画像は使わない", () => {
+    const html = `<script type="application/ld+json">{"@graph":[{"@type":"Organization","image":"/logo.png"},{"@type":["Thing","Product"],"image":"/p.jpg"}]}</script>`;
+    expect(extractImages(html, BASE)).toEqual(["https://shop.example.com/p.jpg"]);
   });
 
-  it("あとから読み込む画像(data-src)を読み、大きさ違いの同じ画像は1枚にまとめる", () => {
+  it("大きさ違いの同じ画像は1枚にまとめる", () => {
     const html = `
-      <img src="/loading.gif" data-src="//cdn.example.com/p.jpg?width=600">
-      <img src="//cdn.example.com/p.jpg?width=1200">`;
+      <meta property="og:image" content="//cdn.example.com/p.jpg?width=600">
+      <script type="application/ld+json">{"@type":"Product","image":"https://cdn.example.com/p.jpg?width=1200"}</script>`;
     expect(extractImages(html, BASE)).toEqual(["https://cdn.example.com/p.jpg?width=600"]);
   });
 
   it("http の画像は https にし、http(s) 以外は外す", () => {
-    const html = `<meta property="og:image" content="http://img.example.com/a.jpg"><img src="javascript:alert(1)">`;
+    const html = `<meta property="og:image" content="http://img.example.com/a.jpg"><meta name="twitter:image" content="javascript:alert(1)">`;
     expect(extractImages(html, BASE)).toEqual(["https://img.example.com/a.jpg"]);
   });
 
   it("壊れた構造化データがあっても止まらず、8枚までにする", () => {
-    const imgs = Array.from({ length: 12 }, (_, i) => `<img src="/photos/${i}.jpg">`).join("");
-    const html = `<script type="application/ld+json">{oops</script>${imgs}`;
+    const images = Array.from({ length: 12 }, (_, i) => `"/photos/${i}.jpg"`).join(",");
+    const html = `<script type="application/ld+json">{oops</script>
+      <script type="application/ld+json">{"@type":"Product","image":[${images}]}</script>`;
     expect(extractImages(html, BASE)).toHaveLength(8);
   });
 });

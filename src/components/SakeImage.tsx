@@ -18,13 +18,7 @@ export function SakeImage({
       <div className={`overflow-hidden bg-surface ${className}`}>
         {/* 販売店などの外部画像をそのまま表示する */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={url}
-          alt={alt ?? name}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="h-full w-full object-contain"
-        />
+        <img src={url} alt={alt ?? name} loading="lazy" className="h-full w-full object-contain" />
       </div>
     );
   }

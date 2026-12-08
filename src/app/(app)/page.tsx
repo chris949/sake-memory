@@ -139,7 +139,7 @@ async function SakeList({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         <p className="mt-2 text-sm text-ink-soft">
           {user
             ? "飲んだ日本酒を登録すると、ここに並びます。"
-            : "メンバーが日本酒を登録すると、ここに並びます。"}
+            : "日本酒が登録されると、ここに並びます。"}
         </p>
         {user && (
           <Link href="/sakes/new" className="btn btn-primary mt-6">

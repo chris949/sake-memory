@@ -8,7 +8,7 @@ type Props = {
   /** いま選ばれている画像のURL。空なら画像なし。 */
   value: string;
   onChange: (url: string) => void;
-  /** 購入リンクのページから見つけた画像の候補。 */
+  /** 購入リンクのページで、店が共有用・商品用として用意している画像。 */
   candidates: string[];
   /** 候補の並びの下に置く操作(編集画面の「購入リンクから探す」など)。 */
   children?: ReactNode;
@@ -76,7 +76,6 @@ export function ImagePicker({ value, onChange, candidates, children }: Props) {
                     src={url}
                     alt={`画像の候補 ${index + 1}${selected ? "(選択中)" : ""}`}
                     loading="lazy"
-                    referrerPolicy="no-referrer"
                     onError={() => setBroken((current) => [...current, url])}
                     className="h-full w-full object-contain"
                   />

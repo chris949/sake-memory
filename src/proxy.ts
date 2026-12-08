@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/env";
+import { isPublicHost, isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 
 // メンバーだけが使うページ。それ以外(一覧や銘柄のページ)は、ログインなしで読める。
 const MEMBER_PATHS = ["/sakes/new", "/profile"];
@@ -10,6 +10,22 @@ const MEMBER_PATHS = ["/sakes/new", "/profile"];
  * データを守るのは各処理での確認とデータベース側の行レベルセキュリティ。
  */
 export async function proxy(request: NextRequest) {
+  // 公開用のアドレスは読むだけ。ログインやメンバー用のページは一覧へ送る
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (isPublicHost(host)) {
+    const { pathname } = request.nextUrl;
+    const memberOnly =
+      /^\/(login|auth|profile)(\/|$)/.test(pathname) ||
+      /^\/sakes\/(new|[^/]+\/edit)\/?$/.test(pathname);
+    if (memberOnly) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
 

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { DEMO_USER } from "@/lib/demo";
 import { isSupabaseConfigured } from "@/lib/env";
+import { isPublicView } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
@@ -12,6 +13,8 @@ import type { Profile } from "@/lib/types";
  * 同じリクエストの中では1回だけ問い合わせる。
  */
 export const getCurrentUser = cache(async (): Promise<Profile | null> => {
+  // 公開用のアドレスは読むだけ。だれが開いてもゲストとして扱う
+  if (await isPublicView()) return null;
   // デモ表示では、DEMO_GUEST=1 でゲストの見え方も確かめられる
   if (!isSupabaseConfigured) return process.env.DEMO_GUEST === "1" ? null : DEMO_USER;
 
@@ -31,6 +34,6 @@ export const getCurrentUser = cache(async (): Promise<Profile | null> => {
 /** 投稿や設定など、メンバーだけができる処理の入口で使う。ゲストはログイン画面へ送る。 */
 export async function requireUser(): Promise<Profile> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect((await isPublicView()) ? "/" : "/login");
   return user;
 }

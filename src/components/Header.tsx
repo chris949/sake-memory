@@ -5,10 +5,15 @@ import { Avatar } from "@/components/Avatar";
 import { MenuDetails } from "@/components/MenuDetails";
 import { Janome } from "@/components/Rating";
 import { getCurrentUser } from "@/lib/auth";
+import { isPublicView } from "@/lib/site";
 
-/** 右上の操作。ゲストにはログインだけを、メンバーには銘柄の登録と自分のメニューを出す。 */
+/**
+ * 右上の操作。ゲストにはログインだけを、メンバーには銘柄の登録と自分のメニューを出す。
+ * 公開用のアドレスでは何も出さない。
+ */
 async function HeaderActions() {
-  const user = await getCurrentUser();
+  const [user, publicView] = await Promise.all([getCurrentUser(), isPublicView()]);
+  if (publicView) return null;
   if (!user) {
     return (
       <Link href="/login" className="btn btn-ghost px-3.5 sm:px-[1.1rem]">
