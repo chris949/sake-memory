@@ -25,6 +25,16 @@ export async function createClient() {
   });
 }
 
+/**
+ * だれでもない(ゲスト)として読むクライアント。ログイン状態を見ないので、結果を使い回せる。
+ * 読めるのは、ゲストに公開している内容だけ。
+ */
+export function createPublicClient() {
+  return createSupabaseClient(supabaseUrl, supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 /** 行レベルセキュリティを通り抜ける管理用クライアント。プロフィールの登録にだけ使う。 */
 export function createAdminClient() {
   const secretKey = process.env.SUPABASE_SECRET_KEY;

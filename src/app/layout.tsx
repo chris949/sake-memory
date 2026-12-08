@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { BIZ_UDPGothic, Yuji_Syuku } from "next/font/google";
-import { siteUrl } from "@/lib/env";
+import { publicSiteUrl, siteUrl } from "@/lib/env";
 import "./globals.css";
 
 // 本文:読みやすさを優先したユニバーサルデザイン書体
@@ -24,7 +24,8 @@ export const metadata: Metadata = {
   description: "飲んだ日本酒とその感想を、仲間と残していく手帖。",
   robots: { index: false, follow: false },
   // SNSなどに貼られたときのカード(銘柄のページは、それぞれの銘柄の内容で上書きする)
-  metadataBase: new URL(siteUrl),
+  // カードの画像のURLは、公開用のアドレスがあればそちらで組み立てる(メンバー用のアドレスを外に出さない)
+  metadataBase: new URL(publicSiteUrl ?? siteUrl),
   openGraph: {
     type: "website",
     siteName: "Sake Memory",

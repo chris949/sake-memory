@@ -13,6 +13,9 @@ const publicViewHosts = (process.env.PUBLIC_VIEW_HOSTS ?? "")
   .map((host) => host.trim().toLowerCase())
   .filter(Boolean);
 
+/** 公開用のアドレス(1つ目)。未設定なら null。 */
+export const publicSiteUrl = publicViewHosts[0] ? `https://${publicViewHosts[0]}` : null;
+
 export function isPublicHost(host: string | null | undefined): boolean {
   return host ? publicViewHosts.includes(host.toLowerCase()) : false;
 }
