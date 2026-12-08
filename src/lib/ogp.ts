@@ -4,6 +4,8 @@ import { PREFECTURES } from "@/lib/prefectures";
 export type LinkPreview = {
   title: string | null;
   imageUrl: string | null;
+  /** 画像の候補。先頭が imageUrl と同じで、続きはページ内から拾った商品写真らしい画像。 */
+  images: string[];
   siteName: string | null;
   /** ページに項目として載っていた蔵元と都道府県。載っていなければ null。 */
   brewery: string | null;
@@ -116,6 +118,93 @@ function decodeHtml(bytes: Uint8Array, contentType: string | null): string {
   return "";
 }
 
+const MAX_IMAGES = 8;
+// 商品写真ではなさそうな画像(ロゴ、バナー、ボタン、アイコンなど)を名前で外す
+const NOT_PHOTO =
+  /logo|icon|banner|bnr|sprite|spacer|blank|loading|btn|button|badge|arrow|cart|header|footer|navi?[_\-./]|menu|ranking|payment|calendar|avatar|\.(?:svg|gif)$/i;
+
+function attribute(tag: string, name: string): string | null {
+  const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
+  const value = found?.[1] ?? found?.[2];
+  return value ? decodeEntities(value).trim() : null;
+}
+
+/** 構造化データ(JSON-LD)の中から、商品(Product)の画像を集める。 */
+function productImages(node: unknown, out: string[], depth = 0): void {
+  if (depth > 6 || node === null || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) productImages(item, out, depth + 1);
+    return;
+  }
+  const record = node as Record<string, unknown>;
+  if ([record["@type"]].flat().includes("Product")) {
+    for (const image of [record.image].flat()) {
+      if (typeof image === "string") out.push(image);
+      else if (image && typeof image === "object") {
+        const url = (image as Record<string, unknown>).url;
+        if (typeof url === "string") out.push(url);
+      }
+    }
+  }
+  productImages(record["@graph"], out, depth + 1);
+  productImages(record.mainEntity, out, depth + 1);
+}
+
+/**
+ * ページから、銘柄の画像に使えそうなものを集める。
+ * 共有用の画像(og:image)はロゴや別の写真のこともあるので、ほかの候補も返して人が選べるようにする。
+ * 並びは、共有用の画像 → 商品として登録されている画像 → ページ内の画像(出てくる順)。
+ */
+export function extractImages(html: string, baseUrl: string | URL): string[] {
+  const raw: string[] = [];
+  for (const key of ["og:image", "og:image:secure_url", "twitter:image"]) {
+    const value = metaContent(html, key);
+    if (value) raw.push(value);
+  }
+
+  const scripts = /<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
+  for (const [, json] of html.matchAll(scripts)) {
+    try {
+      productImages(JSON.parse(json), raw);
+    } catch {
+      // 壊れた構造化データは無視する
+    }
+  }
+
+  // ここまでは店が「この商品の画像」として指定したもの。ここから先は推測なので、ふるいにかける
+  const trusted = raw.length;
+  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
+    const src =
+      attribute(tag, "data-src") ?? attribute(tag, "data-original") ?? attribute(tag, "src");
+    if (!src || src.startsWith("data:")) continue;
+    const size = [attribute(tag, "width"), attribute(tag, "height")].map(Number);
+    if (size.some((value) => value > 0 && value < 200)) continue;
+    raw.push(src);
+  }
+
+  const images: string[] = [];
+  const seen = new Set<string>();
+  raw.forEach((value, index) => {
+    if (images.length >= MAX_IMAGES) return;
+    let url: URL;
+    try {
+      url = new URL(value, baseUrl);
+    } catch {
+      return;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return;
+    // http の画像は、https のこのサイトでは表示されないので https で試す
+    url.protocol = "https:";
+    if (index >= trusted && NOT_PHOTO.test(url.pathname)) return;
+    // 同じ画像の大きさ違い(?width=… など)は1枚にまとめる
+    const key = url.host + url.pathname;
+    if (seen.has(key)) return;
+    seen.add(key);
+    images.push(url.toString());
+  });
+  return images;
+}
+
 /** 商品ページなどのURLから、タイトルと画像、載っていれば蔵元を取り出す。取れなければ null。 */
 export async function fetchLinkPreview(input: string): Promise<LinkPreview | null> {
   const url = parsePublicUrl(input);
@@ -140,23 +229,12 @@ export async function fetchLinkPreview(input: string): Promise<LinkPreview | nul
     const rawTitle =
       metaContent(html, "og:title") ??
       decodeEntities(/<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ?? "").trim();
-    const rawImage = metaContent(html, "og:image");
-
-    let imageUrl: string | null = null;
-    if (rawImage) {
-      try {
-        const resolved = new URL(rawImage, res.url || url);
-        if (resolved.protocol === "https:" || resolved.protocol === "http:") {
-          imageUrl = resolved.toString();
-        }
-      } catch {
-        imageUrl = null;
-      }
-    }
+    const images = extractImages(html, res.url || url);
 
     return {
       title: rawTitle ? rawTitle.slice(0, 100) : null,
-      imageUrl,
+      imageUrl: images[0] ?? null,
+      images,
       siteName: metaContent(html, "og:site_name")?.slice(0, 100) ?? null,
       ...extractBrewery(html),
     };

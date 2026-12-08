@@ -5,10 +5,11 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { findSakesByName, type SakeCandidate } from "@/lib/data";
+import { findSakesByName, getSakeDetail, type SakeCandidate } from "@/lib/data";
 import { notifyDiscord } from "@/lib/discord";
 import { isSupabaseConfigured } from "@/lib/env";
 import { safePath } from "@/lib/format";
+import { detectImage, IMAGE_BUCKET, MAX_IMAGE_BYTES } from "@/lib/images";
 import { fetchLinkPreview, parsePublicUrl, type LinkPreview } from "@/lib/ogp";
 import { PREFECTURES } from "@/lib/prefectures";
 import { lookupBrewery, type BreweryGuess } from "@/lib/sakenowa";
@@ -150,6 +151,48 @@ export async function suggestBrewery(name: string): Promise<BreweryGuess | null>
 
 export async function searchSakes(query: string): Promise<SakeCandidate[]> {
   return findSakesByName(query);
+}
+
+/** 登録済みの銘柄の購入リンクから、画像の候補を集める(編集画面で選び直すとき)。 */
+export async function findLinkImages(sakeId: string): Promise<string[]> {
+  await requireUser();
+  const detail = await getSakeDetail(sakeId);
+  if (!detail) return [];
+
+  const previews = await Promise.all(
+    detail.links.slice(0, 3).map((link) => fetchLinkPreview(link.url)),
+  );
+  return [...new Set(previews.flatMap((preview) => preview?.images ?? []))].slice(0, 12);
+}
+
+export type UploadResult = { url: string } | { error: string };
+
+/** 銘柄の写真を保存して、表示用のURLを返す。銘柄に結びつくのは、フォームを保存したとき。 */
+export async function uploadSakeImage(formData: FormData): Promise<UploadResult> {
+  const user = await requireUser();
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "写真を選んでください。" };
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { error: "写真が大きすぎます。別の写真でお試しください。" };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = detectImage(bytes);
+  if (!kind)
+    return { error: "この形式の画像は使えません。JPEG・PNG・WebP の写真を選んでください。" };
+
+  const supabase = await createClient();
+  // 置けるのは自分のIDのフォルダの中だけ(データベース側で判定)
+  const path = `${user.id}/${crypto.randomUUID()}.${kind.ext}`;
+  const bucket = supabase.storage.from(IMAGE_BUCKET);
+  const { error } = await bucket.upload(path, bytes, {
+    contentType: kind.contentType,
+    cacheControl: "31536000",
+  });
+  if (error) return { error: "写真を保存できませんでした。時間をおいてもう一度お試しください。" };
+
+  return { url: bucket.getPublicUrl(path).data.publicUrl };
 }
 
 // ---------------------------------------------------------------------------

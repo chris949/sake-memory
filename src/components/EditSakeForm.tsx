@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { suggestBrewery, updateSake } from "@/app/actions";
+import { findLinkImages, suggestBrewery, updateSake } from "@/app/actions";
 import { BreweryFields, type BrewerySource } from "@/components/BreweryFields";
+import { ImagePicker } from "@/components/ImagePicker";
 import { SakeImage } from "@/components/SakeImage";
 import type { ActionState, Sake } from "@/lib/types";
 
@@ -19,6 +20,10 @@ export function EditSakeForm({ sake }: Props) {
   const [source, setSource] = useState<BrewerySource>(null);
   const [notFound, setNotFound] = useState(false);
   const [looking, startLookup] = useTransition();
+  // いまの画像も候補に入れておき、選び直したあとで戻せるようにする
+  const [imageChoices, setImageChoices] = useState(sake.image_url ? [sake.image_url] : []);
+  const [noImages, setNoImages] = useState(false);
+  const [searching, startSearch] = useTransition();
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -37,6 +42,15 @@ export function EditSakeForm({ sake }: Props) {
     });
   }
 
+  /** この銘柄の購入リンクのページから、画像の候補を集める。 */
+  function searchImages() {
+    startSearch(async () => {
+      const found = await findLinkImages(sake.id);
+      setNoImages(found.length === 0);
+      setImageChoices((current) => [...new Set([...current, ...found])]);
+    });
+  }
+
   return (
     <form action={formAction} className="flex flex-col gap-6">
       <input type="hidden" name="sake_id" value={sake.id} />
@@ -44,7 +58,7 @@ export function EditSakeForm({ sake }: Props) {
       <div className="flex gap-4">
         <SakeImage
           name={name || "銘柄"}
-          url={/^https?:\/\/\S+\.\S+/.test(imageUrl.trim()) ? imageUrl.trim() : null}
+          url={imageUrl || null}
           alt=""
           className="h-28 w-20 shrink-0 rounded-sm border border-line"
         />
@@ -95,23 +109,18 @@ export function EditSakeForm({ sake }: Props) {
       </div>
 
       <div>
-        <label htmlFor="image_url" className="label">
-          画像のURL <span className="font-normal text-ink-soft">任意</span>
-        </label>
-        <input
-          id="image_url"
-          name="image_url"
-          type="url"
-          inputMode="url"
-          maxLength={2000}
-          value={imageUrl}
-          onChange={(e) => setImageUrl(e.target.value)}
-          placeholder="https://"
-          aria-describedby="image-hint"
-          className="field"
-        />
-        <p id="image-hint" className="hint mt-1.5">
-          空にすると、画像なしの表示になります。
+        <ImagePicker value={imageUrl} candidates={imageChoices} onChange={setImageUrl}>
+          <button
+            type="button"
+            onClick={searchImages}
+            disabled={searching}
+            className="btn btn-ghost"
+          >
+            {searching ? "探しています…" : "購入リンクから画像を探す"}
+          </button>
+        </ImagePicker>
+        <p className="hint" role="status">
+          {noImages && !searching && "購入リンクのページから画像を見つけられませんでした。"}
         </p>
       </div>
 
