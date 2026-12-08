@@ -1,5 +1,6 @@
 import "server-only";
 import { PREFECTURES } from "@/lib/prefectures";
+import { isAllowedByRobots } from "@/lib/robots";
 
 export type LinkPreview = {
   title: string | null;
@@ -13,6 +14,9 @@ export type LinkPreview = {
 };
 
 const MAX_BYTES = 1_000_000;
+/** ページを読みに行くときに名乗る名前。robots.txt もこの名前で確かめる。 */
+const BOT_NAME = "LinkPreviewBot";
+const USER_AGENT = `Mozilla/5.0 (compatible; ${BOT_NAME}/1.0)`;
 
 /** 入力されたURLを確認する。http(s)以外や、内部向けの宛先は受け付けない。 */
 export function parsePublicUrl(input: string): URL | null {
@@ -119,15 +123,6 @@ function decodeHtml(bytes: Uint8Array, contentType: string | null): string {
 }
 
 const MAX_IMAGES = 8;
-// 商品写真ではなさそうな画像(ロゴ、バナー、ボタン、アイコンなど)を名前で外す
-const NOT_PHOTO =
-  /logo|icon|banner|bnr|sprite|spacer|blank|loading|btn|button|badge|arrow|cart|header|footer|navi?[_\-./]|menu|ranking|payment|calendar|avatar|\.(?:svg|gif)$/i;
-
-function attribute(tag: string, name: string): string | null {
-  const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
-  const value = found?.[1] ?? found?.[2];
-  return value ? decodeEntities(value).trim() : null;
-}
 
 /** 構造化データ(JSON-LD)の中から、商品(Product)の画像を集める。 */
 function productImages(node: unknown, out: string[], depth = 0): void {
@@ -151,9 +146,10 @@ function productImages(node: unknown, out: string[], depth = 0): void {
 }
 
 /**
- * ページから、銘柄の画像に使えそうなものを集める。
- * 共有用の画像(og:image)はロゴや別の写真のこともあるので、ほかの候補も返して人が選べるようにする。
- * 並びは、共有用の画像 → 商品として登録されている画像 → ページ内の画像(出てくる順)。
+ * ページから、銘柄の画像の候補を集める。
+ * 使うのは、店が外で表示される前提で用意した画像だけ:
+ * 共有用の画像(og:image など)と、商品として登録されている画像(構造化データ)。
+ * ページの中に置いてあるだけの画像は拾わない。
  */
 export function extractImages(html: string, baseUrl: string | URL): string[] {
   const raw: string[] = [];
@@ -171,38 +167,42 @@ export function extractImages(html: string, baseUrl: string | URL): string[] {
     }
   }
 
-  // ここまでは店が「この商品の画像」として指定したもの。ここから先は推測なので、ふるいにかける
-  const trusted = raw.length;
-  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
-    const src =
-      attribute(tag, "data-src") ?? attribute(tag, "data-original") ?? attribute(tag, "src");
-    if (!src || src.startsWith("data:")) continue;
-    const size = [attribute(tag, "width"), attribute(tag, "height")].map(Number);
-    if (size.some((value) => value > 0 && value < 200)) continue;
-    raw.push(src);
-  }
-
   const images: string[] = [];
   const seen = new Set<string>();
-  raw.forEach((value, index) => {
-    if (images.length >= MAX_IMAGES) return;
+  for (const value of raw) {
+    if (images.length >= MAX_IMAGES) break;
     let url: URL;
     try {
       url = new URL(value, baseUrl);
     } catch {
-      return;
+      continue;
     }
-    if (url.protocol !== "https:" && url.protocol !== "http:") return;
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
     // http の画像は、https のこのサイトでは表示されないので https で試す
     url.protocol = "https:";
-    if (index >= trusted && NOT_PHOTO.test(url.pathname)) return;
     // 同じ画像の大きさ違い(?width=… など)は1枚にまとめる
     const key = url.host + url.pathname;
-    if (seen.has(key)) return;
+    if (seen.has(key)) continue;
     seen.add(key);
     images.push(url.toString());
-  });
+  }
   return images;
+}
+
+/** サイトの robots.txt を見て、このページを読んでよいかを確かめる。取得できなければ読んでよいとみなす。 */
+async function mayRead(url: URL): Promise<boolean> {
+  try {
+    const res = await fetch(new URL("/robots.txt", url), {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(3000),
+      cache: "no-store",
+    });
+    if (!res.ok) return true;
+    const text = (await res.text()).slice(0, 200_000);
+    return isAllowedByRobots(text, url.pathname + url.search, BOT_NAME);
+  } catch {
+    return true;
+  }
 }
 
 /** 商品ページなどのURLから、タイトルと画像、載っていれば蔵元を取り出す。取れなければ null。 */
@@ -211,9 +211,12 @@ export async function fetchLinkPreview(input: string): Promise<LinkPreview | nul
   if (!url) return null;
 
   try {
+    // 店が機械での読み取りを断っているページは、読みに行かない
+    if (!(await mayRead(url))) return null;
+
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)",
+        "User-Agent": USER_AGENT,
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "ja,en;q=0.8",
       },

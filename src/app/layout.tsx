@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { BIZ_UDPGothic, Yuji_Syuku } from "next/font/google";
+import { siteUrl } from "@/lib/env";
 import "./globals.css";
 
 // 本文:読みやすさを優先したユニバーサルデザイン書体
@@ -22,6 +23,16 @@ export const metadata: Metadata = {
   title: { default: "Sake Memory", template: "%s｜Sake Memory" },
   description: "飲んだ日本酒とその感想を、仲間と残していく手帖。",
   robots: { index: false, follow: false },
+  // SNSなどに貼られたときのカード(銘柄のページは、それぞれの銘柄の内容で上書きする)
+  metadataBase: new URL(siteUrl),
+  openGraph: {
+    type: "website",
+    siteName: "Sake Memory",
+    title: "Sake Memory",
+    description: "飲んだ日本酒とその感想を、仲間と残していく手帖。",
+    images: [{ url: "/icon.png", width: 512, height: 512, alt: "Sake Memory" }],
+  },
+  twitter: { card: "summary" },
 };
 
 export const viewport: Viewport = {

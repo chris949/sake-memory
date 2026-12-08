@@ -11,9 +11,12 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { SakeImage } from "@/components/SakeImage";
 import { TasteChart } from "@/components/TasteChart";
 import { getCurrentUser } from "@/lib/auth";
+import { imageCredit } from "@/lib/credit";
 import { getSakeDetail } from "@/lib/data";
+import { supabaseUrl } from "@/lib/env";
 import { linkLabel } from "@/lib/format";
 import { parsePublicUrl } from "@/lib/ogp";
+import { isPublicView } from "@/lib/site";
 import { averageTaste, describeTaste, parseTaste } from "@/lib/taste";
 
 type Props = PageProps<"/sakes/[id]">;
@@ -21,7 +24,29 @@ type Props = PageProps<"/sakes/[id]">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const detail = await getSakeDetail(id);
-  return { title: detail?.sake.name ?? "銘柄" };
+  if (!detail) return { title: "銘柄" };
+
+  // SNSなどに貼られたときのカードに、銘柄・蔵元・評価と画像を出す
+  const { sake, reviews } = detail;
+  const facts = [
+    [sake.brewery, sake.prefecture].filter(Boolean).join(" "),
+    sake.avg_rating !== null ? `評価 ${sake.avg_rating.toFixed(1)}(${sake.review_count}件)` : "",
+  ].filter(Boolean);
+  const quote = reviews[0] ? `「${Array.from(reviews[0].body).slice(0, 70).join("")}」` : "";
+  const description = [facts.join("・"), quote].filter(Boolean).join(" ") || undefined;
+
+  return {
+    title: sake.name,
+    description,
+    openGraph: {
+      type: "article",
+      siteName: "Sake Memory",
+      title: sake.name,
+      description,
+      ...(sake.image_url ? { images: [{ url: sake.image_url, alt: sake.name }] } : {}),
+    },
+    twitter: { card: "summary", title: sake.name, description },
+  };
 }
 
 const UNSAVED: Record<string, string> = {
@@ -31,7 +56,11 @@ const UNSAVED: Record<string, string> = {
 
 async function SakeDetail({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const [user, detail] = await Promise.all([getCurrentUser(), getSakeDetail(id)]);
+  const [user, detail, publicView] = await Promise.all([
+    getCurrentUser(),
+    getSakeDetail(id),
+    isPublicView(),
+  ]);
   if (!detail) notFound();
 
   const { sake, links, reviews } = detail;
@@ -40,6 +69,8 @@ async function SakeDetail({ params, searchParams }: Props) {
   // レビューで置かれた味わいの位置を集める(置いていないレビューは数えない)
   const tastes = reviews.flatMap((review) => parseTaste(review.taste_x, review.taste_y) ?? []);
   const tasteAverage = averageTaste(tastes);
+  // 販売店の画像には、出どころの店を添える(メンバーが上げた写真には付けない)
+  const credit = imageCredit(sake.image_url, links, supabaseUrl ? `${supabaseUrl}/storage/` : "");
   const loginHref = `/login?next=${encodeURIComponent(`/sakes/${sake.id}#write`)}`;
 
   // 登録画面から「すでに登録済みの銘柄」へ移ってきたとき、貼ってあったURLを引き継ぐ
@@ -65,12 +96,27 @@ async function SakeDetail({ params, searchParams }: Props) {
 
       {/* 何のお酒かが、まず目に入るように */}
       <header className="flex gap-5 sm:gap-8">
-        <SakeImage
-          name={sake.name}
-          url={sake.image_url}
-          alt=""
-          className="h-44 w-32 shrink-0 rounded-sm border border-line sm:h-64 sm:w-48"
-        />
+        <figure className="w-32 shrink-0 sm:w-48">
+          <SakeImage
+            name={sake.name}
+            url={sake.image_url}
+            alt=""
+            className="h-44 w-full rounded-sm border border-line sm:h-64"
+          />
+          {credit && (
+            <figcaption className="mt-1.5 text-xs leading-snug text-ink-soft">
+              画像:{" "}
+              <a
+                href={credit.url}
+                target="_blank"
+                rel="noopener"
+                className="underline underline-offset-2"
+              >
+                {linkLabel(credit.url, credit.title)}
+              </a>
+            </figcaption>
+          )}
+        </figure>
         <div className="flex min-w-0 flex-col justify-center gap-2">
           <h1 className="text-[1.75rem] sm:text-5xl">{sake.name}</h1>
           {(sake.brewery || sake.prefecture) && (
@@ -101,9 +147,12 @@ async function SakeDetail({ params, searchParams }: Props) {
               レビューを書く
             </a>
           ) : (
-            <Link href={loginHref} className="btn btn-primary mt-2 self-start">
-              ログインしてレビューを書く
-            </Link>
+            // 公開用のアドレスは読むだけなので、投稿の入口は出さない
+            !publicView && (
+              <Link href={loginHref} className="btn btn-primary mt-2 self-start">
+                ログインしてレビューを書く
+              </Link>
+            )
           )}
         </div>
       </header>
@@ -121,7 +170,8 @@ async function SakeDetail({ params, searchParams }: Props) {
                   <a
                     href={link.url}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    // 店の側で「このサイトから来た」と分かるように、参照元は隠さない
+                    rel="noopener"
                     className="btn btn-ghost min-w-0 flex-1 justify-between"
                   >
                     <span className="truncate leading-normal">
@@ -214,27 +264,29 @@ async function SakeDetail({ params, searchParams }: Props) {
             )}
           </section>
 
-          <section
-            id="write"
-            aria-labelledby="write-heading"
-            className="mt-10 rounded-md border border-line bg-surface p-4 sm:p-6"
-          >
-            <h2 id="write-heading" className="mb-4 text-xl">
-              レビューを書く
-            </h2>
-            {user ? (
-              <ReviewForm sakeId={sake.id} />
-            ) : (
-              <>
-                <p className="text-sm text-ink-soft">
-                  レビューを書けるのは、サーバーのメンバーです。Discordでログインすると投稿できます。
-                </p>
-                <Link href={loginHref} className="btn btn-primary mt-4">
-                  ログインしてレビューを書く
-                </Link>
-              </>
-            )}
-          </section>
+          {!publicView && (
+            <section
+              id="write"
+              aria-labelledby="write-heading"
+              className="mt-10 rounded-md border border-line bg-surface p-4 sm:p-6"
+            >
+              <h2 id="write-heading" className="mb-4 text-xl">
+                レビューを書く
+              </h2>
+              {user ? (
+                <ReviewForm sakeId={sake.id} />
+              ) : (
+                <>
+                  <p className="text-sm text-ink-soft">
+                    レビューを書けるのは、サーバーのメンバーです。Discordでログインすると投稿できます。
+                  </p>
+                  <Link href={loginHref} className="btn btn-primary mt-4">
+                    ログインしてレビューを書く
+                  </Link>
+                </>
+              )}
+            </section>
+          )}
 
           {canManage && (
             <form action={deleteSake} className="mt-8 flex justify-end">

@@ -134,9 +134,17 @@ export async function previewLink(url: string): Promise<LinkSuggestion | null> {
   await requireUser();
   const preview = await fetchLinkPreview(url);
   if (!preview) return null;
-  if (preview.brewery) return { ...preview, brewerySource: "page" };
-
   const guess = preview.title ? await lookupBrewery(preview.title) : null;
+  if (preview.brewery) {
+    // ページの記載が略称(「赤武」)で、さけのわデータが正式な名前(「赤武酒造」)のときは、正式な名前を使う
+    const fuller = guess?.brewery?.includes(preview.brewery) ? guess.brewery : null;
+    return {
+      ...preview,
+      brewery: fuller ?? preview.brewery,
+      prefecture: preview.prefecture ?? guess?.prefecture ?? null,
+      brewerySource: fuller && fuller !== preview.brewery ? "sakenowa" : "page",
+    };
+  }
   if (!guess) return { ...preview, brewerySource: null };
   return {
     ...preview,

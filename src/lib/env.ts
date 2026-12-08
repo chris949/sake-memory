@@ -4,6 +4,19 @@ export const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHAB
 /** Supabaseの接続先が未設定のあいだは、サンプルデータを見せるデモ表示で動かす。 */
 export const isSupabaseConfigured = supabaseUrl !== "" && supabasePublishableKey !== "";
 
+/**
+ * 公開用(読むだけ)として見せるホスト名。PUBLIC_VIEW_HOSTS にカンマ区切りで書く。
+ * SNSなどに貼る用のアドレスで、ここから開いたときはログインや投稿の入口を出さない。
+ */
+const publicViewHosts = (process.env.PUBLIC_VIEW_HOSTS ?? "")
+  .split(",")
+  .map((host) => host.trim().toLowerCase())
+  .filter(Boolean);
+
+export function isPublicHost(host: string | null | undefined): boolean {
+  return host ? publicViewHosts.includes(host.toLowerCase()) : false;
+}
+
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
   /\/$/,
   "",
