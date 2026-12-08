@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchLinkPreview, parsePublicUrl } from "@/lib/ogp";
+import { extractBrewery, fetchLinkPreview, parsePublicUrl } from "@/lib/ogp";
 
 function htmlResponse(
   body: string | Uint8Array<ArrayBuffer>,
@@ -57,6 +57,8 @@ describe("fetchLinkPreview", () => {
       // 相対パスの画像は、ページのURLをもとに完全なURLにする
       imageUrl: "https://shop.example.com/images/tsukishiro.jpg",
       siteName: "さけのみせ",
+      brewery: null,
+      prefecture: null,
     });
   });
 
@@ -67,6 +69,8 @@ describe("fetchLinkPreview", () => {
       title: "風の森 秋津穂",
       imageUrl: null,
       siteName: null,
+      brewery: null,
+      prefecture: null,
     });
   });
 
@@ -113,5 +117,27 @@ describe("fetchLinkPreview", () => {
 
     stubFetch(new Error("network"));
     expect(await fetchLinkPreview("https://shop.example.com/")).toBeNull();
+  });
+});
+
+describe("extractBrewery", () => {
+  it("定義リストの「地域」「蔵元」を読む", () => {
+    const html = `<dl> <dt class="w4">地域</dt> <dd>広島県</dd> <dt class="w4">蔵元</dt> <dd>相原酒造</dd></dl>`;
+    expect(extractBrewery(html)).toEqual({ brewery: "相原酒造", prefecture: "広島県" });
+  });
+
+  it("表の「製造元」に添えてある都道府県を分けて読む", () => {
+    const html = `<table><tr><th width="30%">容量</th><td>720ml</td></tr><tr><th>製造元</th><td>せんきん(栃木県)</td></tr></table>`;
+    expect(extractBrewery(html)).toEqual({ brewery: "せんきん", prefecture: "栃木県" });
+  });
+
+  it("全角のかっこや文字参照があっても読む", () => {
+    const html = `<table><tr><th>蔵元：</th><td><a href="/b/1">平和酒造&nbsp;（和歌山県）</a></td></tr></table>`;
+    expect(extractBrewery(html)).toEqual({ brewery: "平和酒造", prefecture: "和歌山県" });
+  });
+
+  it("紹介文やメニューの中の「蔵元」は使わない", () => {
+    const html = `<p>【蔵元紹介】宮泉銘醸 福島県会津若松市</p><a href="/c">蔵元で選ぶ</a><dl><dt>蔵元からのコメント</dt><dd>おすすめです</dd></dl>`;
+    expect(extractBrewery(html)).toEqual({ brewery: null, prefecture: null });
   });
 });

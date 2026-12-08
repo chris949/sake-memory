@@ -83,6 +83,14 @@ async function SakeDetail({ params, searchParams }: Props) {
               <span className="text-sm text-ink-soft">レビュー{sake.review_count}件</span>
             </p>
           )}
+          {canManage && (
+            <Link
+              href={`/sakes/${sake.id}/edit`}
+              className="self-start text-sm text-gosu underline underline-offset-4"
+            >
+              銘柄の情報を直す
+            </Link>
+          )}
           {user ? (
             <a href="#write" className="btn btn-primary mt-2 self-start">
               レビューを書く

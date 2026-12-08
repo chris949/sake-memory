@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { createSake, previewLink, searchSakes } from "@/app/actions";
+import { createSake, previewLink, searchSakes, suggestBrewery } from "@/app/actions";
+import { BreweryFields, type BrewerySource } from "@/components/BreweryFields";
 import { RatingInput } from "@/components/RatingInput";
 import { SakeImage } from "@/components/SakeImage";
 import type { SakeCandidate } from "@/lib/data";
-import { PREFECTURES } from "@/lib/prefectures";
 import type { ActionState } from "@/lib/types";
 
 type PreviewStatus = "idle" | "found" | "none";
@@ -27,6 +27,45 @@ export function NewSakeForm() {
 
   const [candidates, setCandidates] = useState<SakeCandidate[]>([]);
 
+  const [brewery, setBrewery] = useState("");
+  const [prefecture, setPrefecture] = useState("");
+  const [brewerySource, setBrewerySource] = useState<BrewerySource>(null);
+  // 蔵元か都道府県を手で入れたら、あとから自動で上書きしない
+  const breweryByHand = useRef(false);
+  // 販売ページの記載で入れたあとは、銘柄名からの推測で上書きしない
+  const breweryFromPage = useRef(false);
+  const lastLookedUp = useRef("");
+
+  function fillBrewery(guess: {
+    brewery: string | null;
+    prefecture: string | null;
+    source: BrewerySource;
+  }) {
+    if (breweryByHand.current || !guess.source || (!guess.brewery && !guess.prefecture)) return;
+    breweryFromPage.current = guess.source === "page";
+    setBrewery(guess.brewery ?? "");
+    setPrefecture(guess.prefecture ?? "");
+    setBrewerySource(guess.source);
+  }
+
+  /** リンクなしで名前を入れたときも、銘柄名から蔵元を調べて入れる。 */
+  function lookUpBrewery(value: string) {
+    const target = value.trim();
+    if (
+      target.length < 2 ||
+      target === lastLookedUp.current ||
+      breweryByHand.current ||
+      breweryFromPage.current
+    ) {
+      return;
+    }
+    lastLookedUp.current = target;
+    startPreview(async () => {
+      const guess = await suggestBrewery(target);
+      if (guess) fillBrewery(guess);
+    });
+  }
+
   /** 貼られたURLのページから、商品名と画像を取ってきて下の欄に入れる。 */
   function loadPreview(value: string) {
     const target = value.trim();
@@ -43,6 +82,7 @@ export function NewSakeForm() {
       setLinkTitle(preview.siteName ?? "");
       // 手で入れた名前は上書きしない
       setName((current) => current || preview.title || "");
+      fillBrewery({ ...preview, source: preview.brewerySource });
     });
   }
 
@@ -87,12 +127,12 @@ export function NewSakeForm() {
           />
           <p id="url-hint" className="hint mt-1.5" role="status">
             {loadingPreview
-              ? "ページの情報を読み込んでいます…"
+              ? "情報を読み込んでいます…"
               : status === "found"
                 ? "ページから名前と画像を取り込みました。名前は短く直せます。"
                 : status === "none"
                   ? "ページの情報を取得できませんでした。銘柄名を入力してください。"
-                  : "貼り付けると、銘柄名と画像を自動で取り込みます。"}
+                  : "貼り付けると、銘柄名と画像、分かれば蔵元を自動で取り込みます。"}
           </p>
           <input type="hidden" name="image_url" value={imageUrl} />
           <input type="hidden" name="link_title" value={linkTitle} />
@@ -117,6 +157,7 @@ export function NewSakeForm() {
               autoComplete="off"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onBlur={(e) => lookUpBrewery(e.target.value)}
               aria-describedby="name-hint"
               className="field"
             />
@@ -153,38 +194,21 @@ export function NewSakeForm() {
           )}
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="brewery" className="label">
-              蔵元 {OPTIONAL}
-            </label>
-            <input
-              id="brewery"
-              name="brewery"
-              maxLength={100}
-              autoComplete="off"
-              defaultValue={state.values?.brewery}
-              className="field"
-            />
-          </div>
-          <div>
-            <label htmlFor="prefecture" className="label">
-              都道府県 {OPTIONAL}
-            </label>
-            <select
-              id="prefecture"
-              name="prefecture"
-              key={state.errorAt}
-              defaultValue={state.values?.prefecture ?? ""}
-              className="field"
-            >
-              <option value="">選択しない</option>
-              {PREFECTURES.map((prefecture) => (
-                <option key={prefecture}>{prefecture}</option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <BreweryFields
+          brewery={brewery}
+          prefecture={prefecture}
+          source={brewerySource}
+          onBrewery={(value) => {
+            breweryByHand.current = value !== "" || prefecture !== "";
+            setBrewery(value);
+            setBrewerySource(null);
+          }}
+          onPrefecture={(value) => {
+            breweryByHand.current = value !== "" || brewery !== "";
+            setPrefecture(value);
+            setBrewerySource(null);
+          }}
+        />
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 border-t border-line pt-8">

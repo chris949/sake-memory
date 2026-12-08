@@ -1,9 +1,13 @@
 import "server-only";
+import { PREFECTURES } from "@/lib/prefectures";
 
 export type LinkPreview = {
   title: string | null;
   imageUrl: string | null;
   siteName: string | null;
+  /** ページに項目として載っていた蔵元と都道府県。載っていなければ null。 */
+  brewery: string | null;
+  prefecture: string | null;
 };
 
 const MAX_BYTES = 1_000_000;
@@ -55,6 +59,47 @@ function metaContent(html: string, key: string): string | null {
   return null;
 }
 
+const BREWERY_LABEL = /^(蔵元|蔵元名|酒蔵|酒蔵名|製造元|醸造元|製造者|メーカー)$/;
+const AREA_LABEL = /^(地域|都道府県|産地|生産地|県名)$/;
+
+function plainText(fragment: string): string {
+  return decodeEntities(fragment.replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * 商品ページの「蔵元: ○○」「地域: ○○県」のような項目(表や定義リスト)から、蔵元と都道府県を読む。
+ * 紹介文の中の記述は、別の蔵の話かもしれないので使わない。
+ */
+export function extractBrewery(html: string): Pick<LinkPreview, "brewery" | "prefecture"> {
+  let brewery: string | null = null;
+  let prefecture: string | null = null;
+
+  const pairs = /<(dt|th)\b[^>]*>([\s\S]{0,80}?)<\/\1>\s*<(dd|td)\b[^>]*>([\s\S]{0,300}?)<\/\3>/gi;
+  for (const [, , rawLabel, , rawValue] of html.matchAll(pairs)) {
+    const label = plainText(rawLabel).replace(/[:：\s]/g, "");
+    const value = plainText(rawValue).normalize("NFKC");
+    if (!value) continue;
+    const found = PREFECTURES.find((name) => value.includes(name)) ?? null;
+
+    if (!brewery && BREWERY_LABEL.test(label)) {
+      // 「せんきん(栃木県)」のように、都道府県が添えてあることがある
+      const name = value
+        .replace(/\([^)]*\)/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (name && name.length <= 100) {
+        brewery = name;
+        prefecture ??= found;
+      }
+    } else if (!prefecture && AREA_LABEL.test(label)) {
+      prefecture = found;
+    }
+  }
+  return { brewery, prefecture };
+}
+
 /** 日本の通販サイトは Shift_JIS / EUC-JP が残っているので、文字コードを見て読む。 */
 function decodeHtml(bytes: Uint8Array, contentType: string | null): string {
   const fromHeader = /charset=([\w-]+)/i.exec(contentType ?? "")?.[1];
@@ -71,7 +116,7 @@ function decodeHtml(bytes: Uint8Array, contentType: string | null): string {
   return "";
 }
 
-/** 商品ページなどのURLから、タイトルと画像を取り出す。取れなければ null。 */
+/** 商品ページなどのURLから、タイトルと画像、載っていれば蔵元を取り出す。取れなければ null。 */
 export async function fetchLinkPreview(input: string): Promise<LinkPreview | null> {
   const url = parsePublicUrl(input);
   if (!url) return null;
@@ -113,6 +158,7 @@ export async function fetchLinkPreview(input: string): Promise<LinkPreview | nul
       title: rawTitle ? rawTitle.slice(0, 100) : null,
       imageUrl,
       siteName: metaContent(html, "og:site_name")?.slice(0, 100) ?? null,
+      ...extractBrewery(html),
     };
   } catch {
     return null;
