@@ -46,7 +46,7 @@ npm run dev
 | `DISCORD_GUILD_ID`                     | ログインを許可するサーバーのID          |
 | `ADMIN_DISCORD_IDS`                    | 管理者のDiscordユーザーID(カンマ区切り) |
 | `DISCORD_WEBHOOK_URL`                  | 通知先の Webhook URL(空なら通知しない)  |
-| `NEXT_PUBLIC_SITE_URL`                 | 通知に載せるリンクの基準URL             |
+| `NEXT_PUBLIC_SITE_URL`                 | 通知に載せるリンクの基準URL(メンバー用) |
 
 ## しくみのメモ
 
