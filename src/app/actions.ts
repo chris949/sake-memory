@@ -11,6 +11,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { safePath } from "@/lib/format";
 import { fetchLinkPreview, parsePublicUrl, type LinkPreview } from "@/lib/ogp";
 import { PREFECTURES } from "@/lib/prefectures";
+import { lookupBrewery, type BreweryGuess } from "@/lib/sakenowa";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
 
@@ -121,9 +122,30 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
 // 登録フォームの補助
 // ---------------------------------------------------------------------------
 
-export async function previewLink(url: string): Promise<LinkPreview | null> {
+export type LinkSuggestion = LinkPreview & { brewerySource: BreweryGuess["source"] | null };
+
+/** 貼られたURLのページを読む。蔵元がページに載っていなければ、商品名から引いて補う。 */
+export async function previewLink(url: string): Promise<LinkSuggestion | null> {
   await requireUser();
-  return fetchLinkPreview(url);
+  const preview = await fetchLinkPreview(url);
+  if (!preview) return null;
+  if (preview.brewery) return { ...preview, brewerySource: "page" };
+
+  const guess = preview.title ? await lookupBrewery(preview.title) : null;
+  if (!guess) return { ...preview, brewerySource: null };
+  return {
+    ...preview,
+    brewery: guess.brewery,
+    // ページに都道府県だけ載っていたら、そちらを優先する
+    prefecture: preview.prefecture ?? guess.prefecture,
+    brewerySource: guess.source,
+  };
+}
+
+/** 銘柄名から蔵元と都道府県の候補を引く(リンクなしの登録や、編集のとき)。 */
+export async function suggestBrewery(name: string): Promise<BreweryGuess | null> {
+  await requireUser();
+  return lookupBrewery(name.slice(0, 100));
 }
 
 export async function searchSakes(query: string): Promise<SakeCandidate[]> {
@@ -134,26 +156,47 @@ export async function searchSakes(query: string): Promise<SakeCandidate[]> {
 // 銘柄
 // ---------------------------------------------------------------------------
 
-const SAKE_KEYS = ["brewery", "prefecture", "body"];
+const SAKE_KEYS = ["body"];
+
+/** 銘柄そのものの項目(名前・蔵元・都道府県・画像)を確かめる。問題があれば文面を返す。 */
+function parseSakeFields(formData: FormData) {
+  const name = text(formData, "name");
+  const brewery = text(formData, "brewery");
+  const prefecture = text(formData, "prefecture");
+  const imageInput = text(formData, "image_url");
+  const image = imageInput ? parsePublicUrl(imageInput) : null;
+
+  let error: string | null = null;
+  if (!name) error = "銘柄名を入力してください。";
+  else if (name.length > 100) error = "銘柄名は100文字以内で入力してください。";
+  else if (brewery.length > 100) error = "蔵元は100文字以内で入力してください。";
+  else if (prefecture && !PREFECTURES.includes(prefecture)) {
+    error = "都道府県を選び直してください。";
+  }
+  return {
+    error,
+    imageInvalid: imageInput !== "" && !image,
+    fields: {
+      name,
+      brewery: brewery || null,
+      prefecture: prefecture || null,
+      image_url: image?.toString() ?? null,
+    },
+  };
+}
 
 export async function createSake(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const stop = (error: string) => fail(error, formData, SAKE_KEYS);
   if (!isSupabaseConfigured) return stop(DEMO_ERROR);
 
-  const name = text(formData, "name");
-  const brewery = text(formData, "brewery");
-  const prefecture = text(formData, "prefecture");
+  // 画像のURLはページから自動で入る値なので、使えないものは黙って外す
+  const { error: fieldError, fields } = parseSakeFields(formData);
+  const { name, image_url: imageUrl } = fields;
   const linkInput = text(formData, "url");
-  const imageInput = text(formData, "image_url");
   const review = parseReview(formData);
 
-  if (!name) return stop("銘柄名を入力してください。");
-  if (name.length > 100) return stop("銘柄名は100文字以内で入力してください。");
-  if (brewery.length > 100) return stop("蔵元は100文字以内で入力してください。");
-  if (prefecture && !PREFECTURES.includes(prefecture)) {
-    return stop("都道府県を選び直してください。");
-  }
+  if (fieldError) return stop(fieldError);
   const link = linkInput ? parsePublicUrl(linkInput) : null;
   if (linkInput && !link) {
     return stop("購入リンクは https:// から始まるURLを入力してください。");
@@ -172,16 +215,9 @@ export async function createSake(_prev: ActionState, formData: FormData): Promis
   }
 
   const supabase = await createClient();
-  const imageUrl = imageInput ? (parsePublicUrl(imageInput)?.toString() ?? null) : null;
   const { data: sake, error } = await supabase
     .from("sakes")
-    .insert({
-      name,
-      brewery: brewery || null,
-      prefecture: prefecture || null,
-      image_url: imageUrl,
-      created_by: user.id,
-    })
+    .insert({ ...fields, created_by: user.id })
     .select("id")
     .single();
   if (error || !sake) return stop(SAVE_ERROR);
@@ -224,6 +260,33 @@ export async function createSake(_prev: ActionState, formData: FormData): Promis
   redirect(
     failed.length > 0 ? `/sakes/${sake.id}?unsaved=${failed.join(",")}` : `/sakes/${sake.id}`,
   );
+}
+
+export async function updateSake(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const stop = (error: string) => fail(error, formData, []);
+  if (!isSupabaseConfigured) return stop(DEMO_ERROR);
+
+  const sakeId = text(formData, "sake_id");
+  const { error: fieldError, imageInvalid, fields } = parseSakeFields(formData);
+  if (fieldError) return stop(fieldError);
+  if (imageInvalid) {
+    return stop(
+      "画像のURLは https:// から始まるURLを入力してください。空にすると画像なしになります。",
+    );
+  }
+
+  const supabase = await createClient();
+  // 直せるのは登録した本人か管理者だけ(データベース側で判定)
+  const { data, error } = await supabase.from("sakes").update(fields).eq("id", sakeId).select("id");
+  if (error) return stop(SAVE_ERROR);
+  if (!data?.length) {
+    return stop("この銘柄を直せるのは、登録した人か管理者だけです。");
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/sakes/${sakeId}`);
+  redirect(`/sakes/${sakeId}`);
 }
 
 export async function deleteSake(formData: FormData) {
