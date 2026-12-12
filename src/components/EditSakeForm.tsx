@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { findLinkImages, suggestBrewery, updateSake } from "@/app/actions";
 import { BreweryFields, type BrewerySource } from "@/components/BreweryFields";
@@ -10,7 +11,13 @@ import type { ActionState, Sake } from "@/lib/types";
 
 type Props = { sake: Pick<Sake, "id" | "name" | "brewery" | "prefecture" | "image_url"> };
 
+/** 銘柄の編集フォーム。キャンセルして開き直したときは、保存されている内容から始める。 */
 export function EditSakeForm({ sake }: Props) {
+  const { bfcacheId } = useRouter();
+  return <EditSakeFormBody key={bfcacheId} sake={sake} />;
+}
+
+function EditSakeFormBody({ sake }: Props) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(updateSake, {});
 
   const [name, setName] = useState(sake.name);
