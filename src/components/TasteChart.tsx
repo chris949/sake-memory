@@ -7,7 +7,7 @@ export function tastePosition({ x, y }: Taste) {
 }
 
 /**
- * 味わいの図の枠。横が辛口〜甘口、縦がスッキリ〜華やか。
+ * 味わいの図の枠。横が辛口〜甘口、縦がスッキリ〜濃厚。
  * 中に置くもの(点や入力)は children で渡す。
  */
 export function TasteFrame({

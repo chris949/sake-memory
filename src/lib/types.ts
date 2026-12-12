@@ -38,7 +38,7 @@ export type Review = {
   user_id: string;
   rating: number;
   body: string;
-  /** 味わいの位置(任意)。横 0=辛口〜100=甘口、縦 0=スッキリ〜100=華やか。置いていなければ両方 null。 */
+  /** 味わいの位置(任意)。横 0=辛口〜100=甘口、縦 0=スッキリ〜100=濃厚。置いていなければ両方 null。 */
   taste_x: number | null;
   taste_y: number | null;
   created_at: string;
