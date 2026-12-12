@@ -1,5 +1,5 @@
 /*
- * 味わいの位置。横が 辛口(0)〜甘口(100)、縦が スッキリ(0)〜華やか(100)。
+ * 味わいの位置。横が 辛口(0)〜甘口(100)、縦が スッキリ(0)〜濃厚(100)。
  * レビューごとに任意で1点置ける。
  */
 
@@ -7,7 +7,7 @@ export type Taste = { x: number; y: number };
 
 export const TASTE_AXES = {
   x: { low: "辛口", high: "甘口" },
-  y: { low: "スッキリ", high: "華やか" },
+  y: { low: "スッキリ", high: "濃厚" },
 } as const;
 
 /** キーボードで動かすときの1歩。 */
@@ -41,7 +41,7 @@ function word(value: number, low: string, high: string): string | null {
   return high;
 }
 
-/** 位置をことばにする(例:「やや甘口・華やか」)。真ん中は「中間」。 */
+/** 位置をことばにする(例:「やや甘口・濃厚」)。真ん中は「中間」。 */
 export function describeTaste({ x, y }: Taste): string {
   const words = [
     word(x, TASTE_AXES.x.low, TASTE_AXES.x.high),
