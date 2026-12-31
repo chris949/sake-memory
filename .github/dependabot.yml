@@ -25,6 +25,15 @@ updates:
           # 0.x の版は、マイナー更新でも互換性が壊れることがあるので個別に見る
           - "@supabase/ssr"
           - "server-only"
+    # メジャー更新でも、いまは取り込めないものは提案させない(見直すときはここを外す)。
+    ignore:
+      # 型定義は、実際に動かす Node.js の版(package.json の engines)に合わせる。
+      # Node.js の版を上げるときに、ここも外す。
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint が新しいメジャー版に対応するまで待つ。
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
