@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: meta
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
       - name: 互換性を保つ更新なら自動マージを予約する
         if: >-
           steps.meta.outputs.update-type == 'version-update:semver-patch' ||
